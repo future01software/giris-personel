@@ -10,6 +10,7 @@ from app.security import norm_email, hash_password, verify_password, create_acce
 from app.deps import get_current_user, require_role
 from app.utils import new_id
 from app.services.mailer import send_email
+from app.features import EMAIL_ENABLED
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -115,6 +116,8 @@ async def me(current_user: dict = Depends(get_current_user)):
 
 @router.post("/forgot-password")
 async def forgot_password(data: dict):
+    if not EMAIL_ENABLED:
+        raise HTTPException(status_code=404, detail="Şifre sıfırlama e-postası kapalı. Şifrenizi yöneticinize sıfırlatın.")
     raw_email = data.get("email") if isinstance(data, dict) else None
     # Sadece düz metin: {"$ne": ...} gibi sorgu nesneleri veritabanına gitmesin
     email = norm_email(raw_email) if isinstance(raw_email, str) else ""
@@ -170,6 +173,8 @@ async def forgot_password(data: dict):
 
 @router.post("/reset-password")
 async def reset_password(data: dict):
+    if not EMAIL_ENABLED:
+        raise HTTPException(status_code=404, detail="Şifre sıfırlama e-postası kapalı. Şifrenizi yöneticinize sıfırlatın.")
     token = data.get("token") if isinstance(data, dict) else None
     new_password = data.get("new_password") if isinstance(data, dict) else None
 

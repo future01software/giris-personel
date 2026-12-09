@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { EMAIL_ENABLED } from '../utils/features';
 import axios from 'axios';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
@@ -227,9 +228,11 @@ const Login = () => {
         )}
 
         <div className="mt-6 text-center space-y-3">
+          {EMAIL_ENABLED && (
           <button onClick={() => setForgotPasswordOpen(true)} className="text-xs font-bold text-slate-400 dark:text-slate-500 hover:text-slate-950 dark:hover:text-white transition-colors">
             {t('forgotPasswordBtn')}
           </button>
+          )}
           <p className="text-xs font-medium text-slate-400">
             {t('noAccount')} <button onClick={() => toast(t('comingSoonTitle'), { description: t('comingSoonDesc'), icon: <Clock className="w-5 h-5 text-slate-400" /> })} className="text-slate-400 dark:text-slate-500 font-black hover:underline ml-1 cursor-not-allowed">{t('register')}</button>
           </p>
@@ -240,6 +243,7 @@ const Login = () => {
         </div>
       </motion.div>
 
+      {EMAIL_ENABLED && (
       <Dialog open={forgotPasswordOpen} onOpenChange={setForgotPasswordOpen}>
         <DialogContent className="sm:max-w-md bg-white dark:bg-[#0A0A0A] border-slate-100 dark:border-white/10 rounded-[2rem]">
           <DialogHeader className="pt-4">
@@ -254,6 +258,7 @@ const Login = () => {
           </div>
         </DialogContent>
       </Dialog>
+      )}
 
     </div>
   );
