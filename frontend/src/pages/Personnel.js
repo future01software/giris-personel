@@ -357,7 +357,7 @@ const Personnel = () => {
       });
       const disposition = response.headers['content-disposition'] || '';
       const filenameMatch = disposition.match(/filename="?([^"]+)"?/i);
-      const filename = filenameMatch?.[1] || `Clear2Work_Personel_Yedegi_${new Date().toISOString().slice(0, 10)}.xlsx`;
+      const filename = filenameMatch?.[1] || `Clear2Work_Acil_Durum_${new Date().toISOString().slice(0, 10)}.xlsm`;
       const url = URL.createObjectURL(response.data);
       const link = document.createElement('a');
       link.href = url;
