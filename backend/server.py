@@ -133,7 +133,9 @@ _include_if_ok("app.routers.entry")       # /api/entry/...
 _include_if_ok("app.routers.entry_logs")  # /api/entry-logs/... (router içindeki prefix neyse)
 _include_if_ok("app.routers.dashboard")   # /api/dashboard/...
 _include_if_ok("app.routers.alerts")      # /api/alerts/...
-_include_if_ok("app.routers.sms")         # /api/sms/...
+from app.features import SMS_ENABLED
+if SMS_ENABLED:
+    _include_if_ok("app.routers.sms")     # /api/sms/... (SMS_ENABLED=true ise)
 
 # =========================
 # HEALTH
@@ -155,8 +157,8 @@ async def health():
         "router_ok": len(ROUTER_IMPORT_ERRORS) == 0,
         "loaded_routers": [
             "auth", "users", "personnel", "documents", "entry",
-            "entry_logs", "dashboard", "alerts", "sms"
-        ],
+            "entry_logs", "dashboard", "alerts",
+        ] + (["sms"] if SMS_ENABLED else []),
         "failed_routers": list(ROUTER_IMPORT_ERRORS.keys()),
     }
 

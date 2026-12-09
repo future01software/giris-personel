@@ -15,6 +15,7 @@ from app.db import db, DEMO_MODE
 from app.deps import get_current_user, require_role
 from app.presence import PRESENCE, ensure_presence_ready, record_presence, rebuild_presence
 from app.utils import new_id, compute_can_enter_map
+from app.features import SMS_ENABLED
 from app.websocket import manager
 
 router = APIRouter(prefix="/entry", tags=["entry"])
@@ -25,7 +26,7 @@ TWILIO_AUTH_TOKEN = os.environ.get("TWILIO_AUTH_TOKEN")
 TWILIO_PHONE = os.environ.get("TWILIO_PHONE_NUMBER")
 
 twilio_client = None
-if TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN:
+if SMS_ENABLED and TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN:
     try:
         twilio_client = Client(TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN)
     except Exception as e:

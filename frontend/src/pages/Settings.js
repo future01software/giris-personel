@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { SMS_ENABLED } from '../utils/features';
 import { useTranslation } from 'react-i18next';
 // import Layout from '../components/Layout';
 import Headline from '../components/Headline';
@@ -465,7 +466,8 @@ const Settings = () => {
         </div>
       </div>
 
-      {/* SMS Test Section */}
+      {/* SMS Test Section (SMS_ENABLED kapalıyken gösterilmez) */}
+      {SMS_ENABLED && (
       <div className="bg-white dark:bg-[#080808] border border-slate-100 dark:border-white/5 rounded-2xl p-6 shadow-sm">
         <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-6 tracking-tight">
           {t('smsTestTitle')}
@@ -519,6 +521,7 @@ const Settings = () => {
           </p>
         </div>
       </div>
+      )}
 
       {/* System Status Section */}
       <div className="bg-slate-900 dark:bg-[#080808] rounded-[2rem] p-8 text-white relative overflow-hidden shadow-2xl border border-transparent dark:border-white/5">

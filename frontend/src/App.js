@@ -1,4 +1,5 @@
 // Deployment Trigger: 2026-02-02-22-48
+import { EMAIL_ENABLED } from './utils/features';
 import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation, Outlet } from 'react-router-dom';
 import { AnimatePresence } from 'framer-motion';
@@ -100,6 +101,7 @@ const AnimatedRoutes = () => {
           }
         />
 
+        {EMAIL_ENABLED && (
         <Route
           path="/reset-password"
           element={
@@ -108,6 +110,7 @@ const AnimatedRoutes = () => {
             </PageTransition>
           }
         />
+        )}
 
         {/* Login sonrası yönlendirme için tek merkez */}
         <Route path="/app" element={<RoleBasedRedirect />} />

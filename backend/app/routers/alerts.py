@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from app.db import db
 from app.deps import get_current_user, require_role
 from app.services.mailer import send_email
+from app.features import EMAIL_ENABLED
 
 router = APIRouter(prefix="/alerts", tags=["alerts"])
 
@@ -125,6 +126,8 @@ async def ping_mail():
 @router.post("/test-mail")
 async def test_mail(current_user: dict = Depends(get_current_user)):
     await require_role(current_user, ["admin", "supervisor"])
+    if not EMAIL_ENABLED:
+        raise HTTPException(status_code=404, detail="E-posta gönderimi kapalı")
 
     try:
         send_email(
