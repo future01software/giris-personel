@@ -51,7 +51,6 @@ const PersonnelDetail = () => {
 
   const [editForm, setEditForm] = useState({
     full_name: '',
-    tc_number: '',
     company: '',
     phone: '',
     license_plate: '',
@@ -91,7 +90,6 @@ const PersonnelDetail = () => {
       setDocumentTypes(LOCAL_DEMO_DOCUMENT_TYPES);
       setEditForm({
         full_name: detailData.personnel.full_name,
-        tc_number: detailData.personnel.tc_number,
         company: detailData.personnel.company,
         phone: detailData.personnel.phone,
         license_plate: detailData.personnel.license_plate,
@@ -127,7 +125,6 @@ const PersonnelDetail = () => {
       const p = detailData.personnel;
       setEditForm({
         full_name: p.full_name || '',
-        tc_number: p.tc_number || '',
         company: p.company || '',
         phone: p.phone || '',
         license_plate: p.license_plate || '',
@@ -394,7 +391,6 @@ const PersonnelDetail = () => {
                 setIsEditing(false);
                 setEditForm({
                   full_name: p.full_name || '',
-                  tc_number: p.tc_number || '',
                   company: p.company || '',
                   phone: p.phone || '',
                   license_plate: p.license_plate || '',
@@ -450,18 +446,6 @@ const PersonnelDetail = () => {
                   onChange={(e) => setEditForm({ ...editForm, full_name: e.target.value })}
                   className={inputDark}
                   data-testid="edit-fullname"
-                />
-              </div>
-
-              <div>
-                <Label className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  {t('tcNumber')}
-                </Label>
-                <Input
-                  value={editForm.tc_number}
-                  onChange={(e) => setEditForm({ ...editForm, tc_number: e.target.value })}
-                  className={inputDark}
-                  data-testid="edit-tc"
                 />
               </div>
 
@@ -559,10 +543,6 @@ const PersonnelDetail = () => {
             </div>
           ) : (
             <div className="flex-1 grid grid-cols-2 gap-4">
-              <div>
-                <p className={`text-xs uppercase tracking-wider font-medium ${mutedText}`}>{t('tcNumber')}</p>
-                <p className={`text-lg font-medium mt-1 ${titleText}`}>{p.tc_number}</p>
-              </div>
               <div>
                 <p className={`text-xs uppercase tracking-wider font-medium ${mutedText}`}>{t('company')}</p>
                 <p className={`text-lg font-medium mt-1 ${titleText}`}>{p.company}</p>

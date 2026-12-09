@@ -256,7 +256,7 @@ const EntryCheck = () => {
                       {personDetail.personnel.full_name}
                     </h2>
                     <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-1">
-                      {personDetail.personnel.company} • {personDetail.personnel.tc_number}
+                      {personDetail.personnel.company}
                     </p>
                   </div>
 

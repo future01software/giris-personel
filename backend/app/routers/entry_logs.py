@@ -41,6 +41,7 @@ def _day_bounds(day_str: str):
 
 def _clean(doc: dict) -> dict:
     d = dict(doc)
+    d.pop("person_tc_number", None)  # TC artık tutulmuyor/gösterilmiyor (KVKK: veri minimizasyonu)
     if "_id" in d:
         d["id"] = str(d["_id"])
         d.pop("_id", None)
@@ -129,7 +130,7 @@ async def search_entry_logs(
     current_user: dict = Depends(get_current_user),
 ):
     """
-    q: person adı / şirket / tc ile arama (snapshot alanları üzerinden)
+    q: person adı / şirket ile arama (snapshot alanları üzerinden)
     day: verilirse TR günü; ayrıca lookback ile (önceki gün IN) yakalanır
     action: IN/OUT
     NOT: OUT satırına duration_sec ekler (IN->OUT farkı)
@@ -155,7 +156,6 @@ async def search_entry_logs(
     search_clauses = [
         {"person_full_name": {"$regex": q_regex, "$options": "i"}},
         {"person_company": {"$regex": q_regex, "$options": "i"}},
-        {"person_tc_number": {"$regex": q_regex, "$options": "i"}},
     ]
     query = {"$or": search_clauses}
 
@@ -272,7 +272,6 @@ async def paginated(
                 "person_id": "demo_p_0", "personnel_id": "demo_p_0",
                 "person_full_name": "Ahmet Yılmaz",
                 "person_company": "Demolife İnşaat",
-                "person_tc_number": "12345678900",
                 "action": "IN", "decision": "IN",
                 "timestamp": (now - timedelta(minutes=5)).isoformat(),
                 "created_at": (now - timedelta(minutes=5)).isoformat(),
@@ -286,7 +285,6 @@ async def paginated(
                 "person_id": "demo_p_1", "personnel_id": "demo_p_1",
                 "person_full_name": "Mehmet Demir",
                 "person_company": "Demolife İnşaat",
-                "person_tc_number": "12345678901",
                 "action": "IN", "decision": "IN",
                 "timestamp": (now - timedelta(minutes=20)).isoformat(),
                 "created_at": (now - timedelta(minutes=20)).isoformat(),
@@ -300,7 +298,6 @@ async def paginated(
                 "person_id": "demo_p_4", "personnel_id": "demo_p_4",
                 "person_full_name": "Can Özkan",
                 "person_company": "Atlas Tersane",
-                "person_tc_number": "12345678904",
                 "action": "IN", "decision": "IN",
                 "timestamp": (now - timedelta(minutes=45)).isoformat(),
                 "created_at": (now - timedelta(minutes=45)).isoformat(),
@@ -314,7 +311,6 @@ async def paginated(
                 "person_id": "demo_p_2", "personnel_id": "demo_p_2",
                 "person_full_name": "Ayşe Kaya",
                 "person_company": "Yıldız Liman",
-                "person_tc_number": "12345678902",
                 "action": "OUT", "decision": "OUT",
                 "timestamp": (now - timedelta(hours=1)).isoformat(),
                 "created_at": (now - timedelta(hours=1)).isoformat(),
@@ -329,7 +325,6 @@ async def paginated(
                 "person_id": "demo_p_2", "personnel_id": "demo_p_2",
                 "person_full_name": "Ayşe Kaya",
                 "person_company": "Yıldız Liman",
-                "person_tc_number": "12345678902",
                 "action": "IN", "decision": "IN",
                 "timestamp": (now - timedelta(hours=5)).isoformat(),
                 "created_at": (now - timedelta(hours=5)).isoformat(),
@@ -343,7 +338,6 @@ async def paginated(
                 "person_id": "demo_p_1", "personnel_id": "demo_p_1",
                 "person_full_name": "Mehmet Demir",
                 "person_company": "Demolife İnşaat",
-                "person_tc_number": "12345678901",
                 "action": "OUT", "decision": "OUT",
                 "timestamp": (now - timedelta(hours=2)).isoformat(),
                 "created_at": (now - timedelta(hours=2)).isoformat(),
@@ -358,7 +352,6 @@ async def paginated(
                 "person_id": "demo_p_1", "personnel_id": "demo_p_1",
                 "person_full_name": "Mehmet Demir",
                 "person_company": "Demolife İnşaat",
-                "person_tc_number": "12345678901",
                 "action": "IN", "decision": "IN",
                 "timestamp": (now - timedelta(hours=10)).isoformat(),
                 "created_at": (now - timedelta(hours=10)).isoformat(),
@@ -372,7 +365,6 @@ async def paginated(
                 "person_id": "demo_p_0", "personnel_id": "demo_p_0",
                 "person_full_name": "Ahmet Yılmaz",
                 "person_company": "Demolife İnşaat",
-                "person_tc_number": "12345678900",
                 "action": "OUT", "decision": "OUT",
                 "timestamp": (now - timedelta(hours=3)).isoformat(),
                 "created_at": (now - timedelta(hours=3)).isoformat(),
@@ -413,7 +405,7 @@ async def paginated(
     ids = list({(i.get("person_id") or i.get("personnel_id")) for i in page_items if (i.get("person_id") or i.get("personnel_id"))})
     personnel_map: Dict[str, Any] = {}
     if ids:
-        ppl = await db["personnel"].find({"id": {"$in": ids}}, {"_id": 0}).to_list(len(ids))
+        ppl = await db["personnel"].find({"id": {"$in": ids}}, {"_id": 0, "tc_number": 0}).to_list(len(ids))
         personnel_map = {p["id"]: p for p in ppl}
 
     for it in page_items:
@@ -424,8 +416,6 @@ async def paginated(
             it["person_full_name"] = p.get("full_name") or ""
         if not it.get("person_company") and p:
             it["person_company"] = p.get("company") or ""
-        if not it.get("person_tc_number") and p:
-            it["person_tc_number"] = p.get("tc_number") or ""
 
         if not it.get("created_at") and it.get("timestamp"):
             it["created_at"] = it["timestamp"]
@@ -478,12 +468,11 @@ async def day_totals(
         meta[pid] = {
             "person_full_name": x.get("person_full_name") or "",
             "person_company": x.get("person_company") or "",
-            "person_tc_number": x.get("person_tc_number") or "",
         }
 
     ids = [pid for pid, m in meta.items() if not (m.get("person_full_name") and m.get("person_company"))]
     if ids:
-        ppl = await db["personnel"].find({"id": {"$in": ids}}, {"_id": 0}).to_list(len(ids))
+        ppl = await db["personnel"].find({"id": {"$in": ids}}, {"_id": 0, "tc_number": 0}).to_list(len(ids))
         for p in ppl:
             pid = p.get("id")
             if not pid:
@@ -493,8 +482,6 @@ async def day_totals(
                 m["person_full_name"] = p.get("full_name") or ""
             if not m.get("person_company"):
                 m["person_company"] = p.get("company") or ""
-            if not m.get("person_tc_number"):
-                m["person_tc_number"] = p.get("tc_number") or ""
             meta[pid] = m
 
     open_in: Dict[str, float] = {}
@@ -532,7 +519,6 @@ async def day_totals(
             "total_sec": sec,
             "person_full_name": m.get("person_full_name", ""),
             "person_company": m.get("person_company", ""),
-            "person_tc_number": m.get("person_tc_number", ""),
         })
 
     items.sort(key=lambda x: x["total_sec"], reverse=True)
@@ -632,7 +618,7 @@ async def monthly_report_excel(
     # Fill missing meta from personnel collection if needed
     missing_ids = [pid for pid, m in meta.items() if not m.get("full_name")]
     if missing_ids:
-        ppl = await db["personnel"].find({"id": {"$in": missing_ids}}, {"_id": 0}).to_list(len(missing_ids))
+        ppl = await db["personnel"].find({"id": {"$in": missing_ids}}, {"_id": 0, "tc_number": 0}).to_list(len(missing_ids))
         for p in ppl:
             pid = p.get("id")
             if pid and pid in meta:

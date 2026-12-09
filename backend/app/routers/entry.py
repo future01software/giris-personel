@@ -77,7 +77,7 @@ async def make_entry_decision(decision: EntryDecision, current_user: dict = Depe
     # ✅ Personel snapshot (liste hızlı dolsun)
     personnel = None
     if personnel_id:
-        personnel = await db.personnel.find_one({"id": personnel_id})
+        personnel = await db.personnel.find_one({"id": personnel_id}, {"tc_number": 0})
 
     # Girişe sunucu tarafında da izin kontrolü (ekran atlansa bile yetkisiz IN yazılamasın).
     # Çıkış (OUT) her zaman serbest: içerideki kişi çıkarılabilmeli.
@@ -93,7 +93,6 @@ async def make_entry_decision(decision: EntryDecision, current_user: dict = Depe
 
     person_full_name = (personnel or {}).get("full_name") or ""
     person_company = (personnel or {}).get("company") or ""
-    person_tc = (personnel or {}).get("tc_number") or ""
 
     created_by_name = current_user.get("full_name") or current_user.get("email") or "unknown"
     gate = getattr(decision, "gate", None) or ""
@@ -132,7 +131,6 @@ async def make_entry_decision(decision: EntryDecision, current_user: dict = Depe
         # person snapshot (EntryLogs ekranı için)
         "person_full_name": person_full_name,
         "person_company": person_company,
-        "person_tc_number": person_tc,
         "gate": gate,  # ✅ SAHA / LOKASYON
     }
 
@@ -175,9 +173,9 @@ async def get_entry_logs(limit: int = 100, current_user: dict = Depends(get_curr
 
     limit = max(1, min(limit, 500))
 
-    logs = await db.entry_logs.find({}, {"_id": 0}).sort("timestamp_ts", -1).to_list(limit)
+    logs = await db.entry_logs.find({}, {"_id": 0, "person_tc_number": 0}).sort("timestamp_ts", -1).to_list(limit)
     if not logs:
-        logs = await db.entry_logs.find({}, {"_id": 0}).sort("timestamp", -1).to_list(limit)
+        logs = await db.entry_logs.find({}, {"_id": 0, "person_tc_number": 0}).sort("timestamp", -1).to_list(limit)
 
     personnel_ids = list(
         set((log.get("personnel_id") or log.get("person_id")) for log in logs if (log.get("personnel_id") or log.get("person_id")))
@@ -185,7 +183,7 @@ async def get_entry_logs(limit: int = 100, current_user: dict = Depends(get_curr
 
     all_personnel = []
     if personnel_ids:
-        all_personnel = await db.personnel.find({"id": {"$in": personnel_ids}}, {"_id": 0}).to_list(len(personnel_ids))
+        all_personnel = await db.personnel.find({"id": {"$in": personnel_ids}}, {"_id": 0, "tc_number": 0}).to_list(len(personnel_ids))
 
     personnel_map = {p["id"]: p for p in all_personnel}
 
@@ -224,7 +222,7 @@ async def get_entry_log_sessions(
     cutoff_ts = now_ts - (hours * 3600)
 
     logs = await (
-        db.entry_logs.find({"timestamp_ts": {"$gte": cutoff_ts}}, {"_id": 0})
+        db.entry_logs.find({"timestamp_ts": {"$gte": cutoff_ts}}, {"_id": 0, "person_tc_number": 0})
         .sort("timestamp_ts", -1)
         .to_list(5000)
     )
@@ -232,7 +230,7 @@ async def get_entry_log_sessions(
     if not logs:
         cutoff_iso = datetime.fromtimestamp(cutoff_ts, tz=timezone.utc).isoformat()
         logs = await (
-            db.entry_logs.find({"timestamp": {"$gte": cutoff_iso}}, {"_id": 0})
+            db.entry_logs.find({"timestamp": {"$gte": cutoff_iso}}, {"_id": 0, "person_tc_number": 0})
             .sort("timestamp", -1)
             .to_list(5000)
         )
@@ -240,7 +238,7 @@ async def get_entry_log_sessions(
     personnel_ids = list(set((x.get("personnel_id") or x.get("person_id")) for x in logs if (x.get("personnel_id") or x.get("person_id"))))
     personnel_map: Dict[str, Any] = {}
     if personnel_ids:
-        ppl = await db.personnel.find({"id": {"$in": personnel_ids}}, {"_id": 0}).to_list(len(personnel_ids))
+        ppl = await db.personnel.find({"id": {"$in": personnel_ids}}, {"_id": 0, "tc_number": 0}).to_list(len(personnel_ids))
         personnel_map = {p["id"]: p for p in ppl}
 
     sessions: Dict[str, Dict[str, Any]] = {}
@@ -282,7 +280,6 @@ async def get_entry_log_sessions(
                 "personnel_id": pid,
                 "full_name": p.get("full_name") or "",
                 "company": p.get("company") or "",
-                "tc_number": p.get("tc_number") or "",
                 "personnel": p,
 
                 "entry_time": None,
@@ -327,7 +324,6 @@ async def get_entry_log_sessions(
             "personnel_id": s["personnel_id"],
             "full_name": s["full_name"],
             "company": s["company"],
-            "tc_number": s["tc_number"],
             "personnel": s["personnel"],
 
             "entry_time": s["entry_time"],
@@ -358,7 +354,7 @@ async def get_entry_logs_paginated(
     total = await db.entry_logs.count_documents({})
 
     logs = (
-        await db.entry_logs.find({}, {"_id": 0})
+        await db.entry_logs.find({}, {"_id": 0, "person_tc_number": 0})
         .sort("timestamp_ts", -1)
         .skip(skip)
         .limit(limit)
@@ -367,7 +363,7 @@ async def get_entry_logs_paginated(
 
     if not logs:
         logs = (
-            await db.entry_logs.find({}, {"_id": 0})
+            await db.entry_logs.find({}, {"_id": 0, "person_tc_number": 0})
             .sort("timestamp", -1)
             .skip(skip)
             .limit(limit)
@@ -380,7 +376,7 @@ async def get_entry_logs_paginated(
 
     all_personnel = []
     if personnel_ids:
-        all_personnel = await db.personnel.find({"id": {"$in": personnel_ids}}, {"_id": 0}).to_list(len(personnel_ids))
+        all_personnel = await db.personnel.find({"id": {"$in": personnel_ids}}, {"_id": 0, "tc_number": 0}).to_list(len(personnel_ids))
 
     personnel_map = {p["id"]: p for p in all_personnel}
 
@@ -407,7 +403,6 @@ def _presence_item(p: dict) -> dict:
         "personnel_id": p.get("person_id"),
         "full_name": p.get("person_full_name") or "",
         "company": p.get("person_company") or "",
-        "tc_number": p.get("person_tc_number") or "",
         "status": p.get("status"),
         "gate": p.get("gate") or "",
         "last_ts": p.get("last_ts"),      # epoch saniye
@@ -585,7 +580,6 @@ async def auto_close_forgotten_exits(dry_run: bool = False, caller: str = Depend
             "created_at_ts": exit_ts,
             "person_full_name": p.get("person_full_name") or "",
             "person_company": p.get("person_company") or "",
-            "person_tc_number": p.get("person_tc_number") or "",
             "gate": p.get("gate") or "",
         })
         items.append(item)

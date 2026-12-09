@@ -19,10 +19,19 @@ export const WebSocketProvider = ({ children }) => {
         // Remove /api if present in the host string by mistake, though usually it's just host:port
         host = host.split('/')[0];
 
-        const wsUrl = `${protocol}//${host}/ws`;
+        const baseWsUrl = `${protocol}//${host}/ws`;
 
         // Connect function with retry logic
         const connect = () => {
+            // Canlı yayın kanalı oturum ister; giriş yapılmamışsa bağlanma, biraz sonra tekrar bak
+            const token = localStorage.getItem('token');
+            if (!token) {
+                setTimeout(() => {
+                    if (document.visibilityState === 'visible') connect();
+                }, 3000);
+                return;
+            }
+            const wsUrl = `${baseWsUrl}?token=${encodeURIComponent(token)}`;
             try {
                 ws.current = new WebSocket(wsUrl);
 

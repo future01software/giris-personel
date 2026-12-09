@@ -81,7 +81,7 @@ async def get_expiring_documents(days: int = 30, current_user: dict = Depends(ge
 
     all_personnel = await db.personnel.find(
         {"id": {"$in": personnel_ids}},
-        {"_id": 0}
+        {"_id": 0, "tc_number": 0}
     ).to_list(len(personnel_ids))
 
     personnel_map = {p["id"]: p for p in all_personnel}

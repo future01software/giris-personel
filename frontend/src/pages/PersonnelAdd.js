@@ -10,7 +10,6 @@ import LocalizedDateInput from '../components/LocalizedDateInput';
 import { toast } from 'sonner';
 import axios from 'axios';
 
-import { generateRandomTC } from '../utils/generators';
 import { addOneYear } from '../utils/dates';
 
 const API = `${process.env.REACT_APP_BACKEND_URL || 'http://' + window.location.hostname + ':8000'}/api`;
@@ -23,7 +22,6 @@ const PersonnelAdd = () => {
 
   const [formData, setFormData] = useState({
     full_name: '',
-    tc_number: generateRandomTC(), // ✅ Otomatik dolduruldu
 
     company: '',
     phone: '',
@@ -138,16 +136,6 @@ const PersonnelAdd = () => {
                 required
                 className={inputDark}
                 data-testid="personnel-fullname-input"
-              />
-            </div>
-
-            <div>
-              <Label className={`uppercase text-xs tracking-wider ${labelDark}`}>{t('tcNumber')}</Label>
-              <Input
-                value={formData.tc_number}
-                onChange={(e) => setFormData({ ...formData, tc_number: e.target.value })}
-                className={inputDark}
-                data-testid="personnel-tc-input"
               />
             </div>
 

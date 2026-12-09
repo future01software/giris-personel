@@ -41,7 +41,6 @@ class Personnel(BaseModel):
     model_config = ConfigDict(extra="ignore")
     id: str
     full_name: str
-    tc_number: Optional[str] = None
     company: str
     phone: Optional[str] = None
     license_plate: Optional[str] = None
@@ -53,7 +52,6 @@ class Personnel(BaseModel):
 
 class PersonnelCreate(BaseModel):
     full_name: str
-    tc_number: Optional[str] = None
     company: str
     phone: Optional[str] = None
     license_plate: Optional[str] = None
