@@ -3,7 +3,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation, Trans } from 'react-i18next';
 import { useWebSocket } from '../contexts/WebSocketContext';
-import { Search, MapPin, User, DoorOpen, DoorClosed, LogIn, LogOut, Moon, Sun, Clock, FileText, CheckCircle, XCircle, AlertTriangle, Filter, Calendar, ChevronRight, Bell } from 'lucide-react';
+import { Search, MapPin, User, DoorOpen, DoorClosed, LogIn, LogOut, Moon, Sun, Clock, FileText, CheckCircle, XCircle, AlertTriangle, Filter, Calendar, ChevronRight, Bell, Download } from 'lucide-react';
+import { downloadBackupExcel } from '../utils/backupDownload';
 import StatusBadge from '../components/StatusBadge';
 import axios from 'axios';
 import { toast } from 'sonner';
@@ -70,6 +71,7 @@ const toInsideItem = (x) => ({
 const SecurityCheck = () => {
   const { t, i18n } = useTranslation();
 
+  const [exportingBackup, setExportingBackup] = useState(false);
   const [searchForm, setSearchForm] = useState({ name: '', surname: '' });
   const [searchResults, setSearchResults] = useState([]);
   const [selectedPerson, setSelectedPerson] = useState(null);
@@ -348,6 +350,18 @@ const SecurityCheck = () => {
     return `${labels[reason?.code] || t('entryRestricted')}${documents || detail}`;
   };
 
+  const downloadSecurityBackup = async () => {
+    setExportingBackup(true);
+    try {
+      await downloadBackupExcel('security');
+      toast.success(t('personnelBackupDownloaded'));
+    } catch (error) {
+      toast.error(error?.response?.data?.detail || t('personnelBackupFailed'));
+    } finally {
+      setExportingBackup(false);
+    }
+  };
+
   return (
     <div className="space-y-5">
       <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/5 dark:bg-[#080808] md:flex-row md:items-center md:justify-between">
@@ -359,6 +373,17 @@ const SecurityCheck = () => {
             {t('searchPersonnelToCheck')}
           </p>
         </div>
+        <div className="flex w-full flex-col gap-2 md:w-auto md:flex-row md:items-end">
+        <button
+          type="button"
+          onClick={downloadSecurityBackup}
+          disabled={exportingBackup}
+          title={t('securityBackupHint')}
+          className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-[#0a4f83] px-4 text-sm font-semibold text-[#0a4f83] hover:bg-[#eef5fb] disabled:opacity-60 dark:border-sky-400 dark:text-sky-300 dark:hover:bg-sky-950/30"
+        >
+          <Download className="h-4 w-4" />
+          {exportingBackup ? t('preparingExcel') : t('downloadSecurityBackup')}
+        </button>
         <div className="w-full md:w-[300px]">
           <label className="mb-1.5 block text-xs font-semibold text-slate-500 dark:text-slate-400">
             {t('gate')}
@@ -374,6 +399,7 @@ const SecurityCheck = () => {
               </option>
             ))}
           </select>
+        </div>
         </div>
       </div>
 

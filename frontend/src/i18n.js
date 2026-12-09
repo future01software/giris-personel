@@ -484,7 +484,9 @@ const resources = {
 
                   // ========== PERSONEL YÖNETİMİ ==========
                   personnelLoadFailed: 'Personel yüklenemedi',
-                  downloadPersonnelBackup: 'Acil Durum Excel Yedeği',
+                  downloadPersonnelBackup: 'Acil Durum Excel Yedeği (Panelli)',
+                  downloadSecurityBackup: 'Güvenlik Excel\'i',
+                  securityBackupHint: 'Sistem kapalıyken kapıda kullanmak için: yalnızca ad, firma, giriş yetkisi ve içeride bilgisi',
                   preparingExcel: 'Excel hazırlanıyor...',
                   personnelBackupDownloaded: 'Personel Excel yedeği indirildi',
                   personnelBackupFailed: 'Personel Excel yedeği oluşturulamadı',
@@ -1086,7 +1088,9 @@ const resources = {
                   // ✅ Personnel Page
                   personnelLoadFailed: 'Failed to load personnel',
                   personnelDeleted: 'Personnel deleted',
-                  downloadPersonnelBackup: 'Emergency Excel Backup',
+                  downloadPersonnelBackup: 'Emergency Excel Backup (Dashboard)',
+                  downloadSecurityBackup: 'Security Excel',
+                  securityBackupHint: 'For the gate while the system is down: only name, company, entry permission and inside status',
                   preparingExcel: 'Preparing Excel...',
                   personnelBackupDownloaded: 'Personnel Excel backup downloaded',
                   personnelBackupFailed: 'Personnel Excel backup could not be created',
