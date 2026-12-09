@@ -48,9 +48,6 @@ const PersonnelRow = React.memo(({ person, isSelected, onToggle, onNavigate, onD
         </div>
       </td>
       <td className="px-6 py-4 text-slate-600 dark:text-slate-400 text-xs font-semibold tracking-tight">
-        {person.tc_number}
-      </td>
-      <td className="px-6 py-4 text-slate-600 dark:text-slate-400 text-xs font-semibold tracking-tight">
         {person.company}
       </td>
       <td className="px-6 py-4 text-slate-600 dark:text-slate-400 text-xs font-semibold tracking-tight">
@@ -594,9 +591,6 @@ const Personnel = () => {
                 </th>
                 <th className="px-6 py-5 text-left text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
                   {t('fullName')}
-                </th>
-                <th className="px-6 py-5 text-left text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-                  {t('tcNumber')}
                 </th>
                 <th className="px-6 py-5 text-left text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
                   {t('company')}

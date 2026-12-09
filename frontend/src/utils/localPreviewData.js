@@ -3,7 +3,6 @@ const isoDate = (year, month, day) => `${year}-${String(month).padStart(2, '0')}
 export const LOCAL_DEMO_PERSONNEL = {
   id: 'local-demo-person-1',
   full_name: 'Ahmet Yılmaz',
-  tc_number: '12345678901',
   company: 'Örnek Liman Operasyon',
   phone: '0555 111 22 33',
   license_plate: '31 DEM 01',

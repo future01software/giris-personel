@@ -70,7 +70,7 @@ const toInsideItem = (x) => ({
 const SecurityCheck = () => {
   const { t, i18n } = useTranslation();
 
-  const [searchForm, setSearchForm] = useState({ name: '', surname: '', tc: '' });
+  const [searchForm, setSearchForm] = useState({ name: '', surname: '' });
   const [searchResults, setSearchResults] = useState([]);
   const [selectedPerson, setSelectedPerson] = useState(null);
   const [personDetail, setPersonDetail] = useState(null);
@@ -104,7 +104,7 @@ const SecurityCheck = () => {
 
   // Clear results when all inputs are cleared
   useEffect(() => {
-    if (!searchForm.name && !searchForm.surname && !searchForm.tc) {
+    if (!searchForm.name && !searchForm.surname) {
       setSearchResults([]);
       setSelectedPerson(null);
       setPersonDetail(null);
@@ -139,7 +139,7 @@ const SecurityCheck = () => {
 
   const handleSearch = async () => {
     // Only search if at least one field has data
-    if (!searchForm.name.trim() && !searchForm.surname.trim() && !searchForm.tc.trim()) {
+    if (!searchForm.name.trim() && !searchForm.surname.trim()) {
       toast.warning(t('enterAtLeastOne') || 'Lütfen en az bir alan doldurun');
       return;
     }
@@ -150,7 +150,6 @@ const SecurityCheck = () => {
       const params = new URLSearchParams();
       if (searchForm.name.trim()) params.append('name', searchForm.name.trim());
       if (searchForm.surname.trim()) params.append('surname', searchForm.surname.trim());
-      if (searchForm.tc.trim()) params.append('tc', searchForm.tc.trim());
 
       const response = await axios.get(
         `${API}/personnel/search?${params.toString()}`
@@ -393,7 +392,7 @@ const SecurityCheck = () => {
           </div>
 
           {/* Form Fields */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
             {/* Name */}
             <div className="space-y-2">
               <label className="text-sm font-semibold text-slate-900 dark:text-slate-100 ml-1">
@@ -422,19 +421,6 @@ const SecurityCheck = () => {
               />
             </div>
 
-            {/* TC */}
-            <div className="space-y-2">
-              <label className="text-sm font-semibold text-slate-900 dark:text-slate-100 ml-1">
-                {t('tcNumber') || 'TCKN / Kimlik No'}
-              </label>
-              <input
-                value={searchForm.tc}
-                onChange={(e) => setSearchForm(prev => ({ ...prev, tc: e.target.value }))}
-                onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-                className="w-full h-12 px-4 rounded-lg bg-[#f6f8fb] dark:bg-white/5 border border-slate-200 dark:border-white/10 focus:border-[#0a4f83] focus:ring-2 focus:ring-sky-100 outline-none transition-colors font-medium text-slate-900 dark:text-slate-100"
-                placeholder=""
-              />
-            </div>
           </div>
 
           {/* Search Button */}
@@ -485,7 +471,7 @@ const SecurityCheck = () => {
                           {person.full_name}
                         </p>
                         <p className="text-sm text-slate-500 dark:text-slate-400">
-                          {person.tc_number}
+                          {person.company}
                         </p>
                       </div>
                     </div>
@@ -662,9 +648,6 @@ const SecurityCheck = () => {
                       </h2>
                       <p className="text-base text-slate-600 dark:text-slate-400 truncate font-medium">
                         {safePersonnel.company || '-'}
-                      </p>
-                      <p className="text-sm text-slate-500 dark:text-slate-500 mt-0.5 font-mono">
-                        {safePersonnel.tc_number || ''}
                       </p>
                     </div>
                   </div>

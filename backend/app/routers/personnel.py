@@ -126,7 +126,6 @@ async def create_personnel(data: PersonnelCreate, current_user: dict = Depends(g
     personnel_doc = {
         "id": new_id("personnel"),
         "full_name": data.full_name,
-        "tc_number": data.tc_number,
         "company": data.company,
         "phone": data.phone,
         "license_plate": data.license_plate,
@@ -155,7 +154,6 @@ async def get_personnel(
             {
                 "id": f"demo_p_{i}",
                 "full_name": name,
-                "tc_number": f"123456789{i:02d}",
                 "company": "Demolife İnşaat",
                 "phone": "+90 555 111 22 33",
                 "can_enter": True if i % 4 != 0 else False,
@@ -190,7 +188,6 @@ async def get_personnel(
         regex_pattern = prepare_turkish_search(search)
         query["$or"] = [
             {"full_name": {"$regex": regex_pattern, "$options": "i"}},
-            {"tc_number": {"$regex": regex_pattern, "$options": "i"}},
             {"company": {"$regex": regex_pattern, "$options": "i"}},
         ]
 
@@ -203,7 +200,6 @@ async def get_personnel(
             "_id": 0,
             "id": 1,
             "full_name": 1,
-            "tc_number": 1,
             "company": 1,
             "phone": 1,
             "license_plate": 1,
@@ -250,7 +246,7 @@ async def get_personnel(
     if not page_ids:
         return {"data": [], "total": total, "page": page, "limit": limit, "pages": pages}
 
-    personnel_list = await db.personnel.find({"id": {"$in": page_ids}}, {"_id": 0}).to_list(limit)
+    personnel_list = await db.personnel.find({"id": {"$in": page_ids}}, {"_id": 0, "tc_number": 0}).to_list(limit)
 
     order = {pid: i for i, pid in enumerate(page_ids)}
     personnel_list.sort(key=lambda x: order.get(x.get("id"), 10**9))
@@ -267,20 +263,19 @@ async def search_personnel(
     q: str = None, 
     name: str = None, 
     surname: str = None, 
-    tc: str = None, 
     current_user: dict = Depends(get_current_user)
 ):
     if DEMO_MODE:
         demo_personnel = [
-            {"id": "demo_p_0", "full_name": "Ahmet Yılmaz", "tc_number": "12345678900", "company": "Demolife İnşaat", "phone": "+90 555 111 22 33", "overall_status": "green", "assignment_end": (datetime.now() + timedelta(days=60)).isoformat()},
-            {"id": "demo_p_1", "full_name": "Mehmet Demir", "tc_number": "12345678901", "company": "Demolife İnşaat", "phone": "+90 555 222 33 44", "overall_status": "green", "assignment_end": (datetime.now() + timedelta(days=45)).isoformat()},
-            {"id": "demo_p_2", "full_name": "Ayşe Kaya", "tc_number": "12345678902", "company": "Yıldız Liman", "phone": "+90 555 333 44 55", "overall_status": "yellow", "assignment_end": (datetime.now() + timedelta(days=10)).isoformat()},
-            {"id": "demo_p_3", "full_name": "Fatma Çelik", "tc_number": "12345678903", "company": "Yıldız Liman", "phone": "+90 555 444 55 66", "overall_status": "red", "assignment_end": (datetime.now() - timedelta(days=5)).isoformat()},
-            {"id": "demo_p_4", "full_name": "Can Özkan", "tc_number": "12345678904", "company": "Atlas Tersane", "phone": "+90 555 555 66 77", "overall_status": "green", "assignment_end": (datetime.now() + timedelta(days=90)).isoformat()},
+            {"id": "demo_p_0", "full_name": "Ahmet Yılmaz", "company": "Demolife İnşaat", "phone": "+90 555 111 22 33", "overall_status": "green", "assignment_end": (datetime.now() + timedelta(days=60)).isoformat()},
+            {"id": "demo_p_1", "full_name": "Mehmet Demir", "company": "Demolife İnşaat", "phone": "+90 555 222 33 44", "overall_status": "green", "assignment_end": (datetime.now() + timedelta(days=45)).isoformat()},
+            {"id": "demo_p_2", "full_name": "Ayşe Kaya", "company": "Yıldız Liman", "phone": "+90 555 333 44 55", "overall_status": "yellow", "assignment_end": (datetime.now() + timedelta(days=10)).isoformat()},
+            {"id": "demo_p_3", "full_name": "Fatma Çelik", "company": "Yıldız Liman", "phone": "+90 555 444 55 66", "overall_status": "red", "assignment_end": (datetime.now() - timedelta(days=5)).isoformat()},
+            {"id": "demo_p_4", "full_name": "Can Özkan", "company": "Atlas Tersane", "phone": "+90 555 555 66 77", "overall_status": "green", "assignment_end": (datetime.now() + timedelta(days=90)).isoformat()},
         ]
-        search_term = (q or name or surname or tc or "").lower()
+        search_term = (q or name or surname or "").lower()
         if search_term:
-            return [p for p in demo_personnel if search_term in p["full_name"].lower() or search_term in p["tc_number"] or search_term in p["company"].lower()]
+            return [p for p in demo_personnel if search_term in p["full_name"].lower() or search_term in p["company"].lower()]
         return demo_personnel
 
     clauses = []
@@ -291,13 +286,12 @@ async def search_personnel(
         clauses.append({
             "$or": [
                 {"full_name": {"$regex": regex_q, "$options": "i"}},
-                {"tc_number": {"$regex": regex_q, "$options": "i"}},
                 {"company": {"$regex": regex_q, "$options": "i"}},
                 {"license_plate": {"$regex": regex_q, "$options": "i"}},
             ]
         })
 
-    # 2) Gelişmiş arama alanları (name, surname, tc)
+    # 2) Gelişmiş arama alanları (name, surname)
     if name:
         regex_name = prepare_turkish_search(name)
         clauses.append({"full_name": {"$regex": regex_name, "$options": "i"}})
@@ -306,16 +300,12 @@ async def search_personnel(
         regex_surname = prepare_turkish_search(surname)
         clauses.append({"full_name": {"$regex": regex_surname, "$options": "i"}})
 
-    if tc:
-        regex_tc = prepare_turkish_search(tc)
-        clauses.append({"tc_number": {"$regex": regex_tc, "$options": "i"}})
-
     if not clauses:
         return []
 
     query = {"$and": clauses} if len(clauses) > 1 else clauses[0]
     
-    results = await db.personnel.find(query, {"_id": 0}).to_list(100)
+    results = await db.personnel.find(query, {"_id": 0, "tc_number": 0}).to_list(100)
     return results
 
 
@@ -331,7 +321,7 @@ async def get_personnel_companies(current_user: dict = Depends(get_current_user)
 async def export_personnel_excel(current_user: dict = Depends(get_current_user)):
     await require_role(current_user, ["admin"])
 
-    personnel = await db.personnel.find({}, {"_id": 0}).sort("full_name", 1).to_list(200000)
+    personnel = await db.personnel.find({}, {"_id": 0, "tc_number": 0}).sort("full_name", 1).to_list(200000)
     document_types = await db.document_types.find({}, {"_id": 0}).sort("name_tr", 1).to_list(1000)
     documents = await db.personnel_documents.find({}, {"_id": 0}).to_list(500000)
 
@@ -368,7 +358,6 @@ async def export_personnel_excel(current_user: dict = Depends(get_current_user))
 
     base_headers = [
         "Ad Soyad",
-        "TC Kimlik No",
         "Firma",
         "Telefon",
         "Plaka",
@@ -427,7 +416,6 @@ async def export_personnel_excel(current_user: dict = Depends(get_current_user))
 
         row = [
             _excel_text(person.get("full_name")),
-            _excel_text(person.get("tc_number")),
             _excel_text(person.get("company")),
             _excel_text(person.get("phone")),
             _excel_text(person.get("license_plate")),
@@ -438,8 +426,8 @@ async def export_personnel_excel(current_user: dict = Depends(get_current_user))
         ]
         sheet.append(row)
 
+        sheet.cell(row_number, 5).number_format = "dd.mm.yyyy"
         sheet.cell(row_number, 6).number_format = "dd.mm.yyyy"
-        sheet.cell(row_number, 7).number_format = "dd.mm.yyyy"
 
         column = len(base_headers) + 1
         for document_type in document_types:
@@ -469,7 +457,7 @@ async def export_personnel_excel(current_user: dict = Depends(get_current_user))
     max_row = max(sheet.max_row, 5)
     sheet.auto_filter.ref = f"A4:{last_column}{max_row}"
 
-    widths = [28, 16, 24, 17, 14, 20, 20, 15, 30]
+    widths = [28, 24, 17, 14, 20, 20, 15, 30]
     for index, width in enumerate(widths, start=1):
         sheet.column_dimensions[get_column_letter(index)].width = width
     for index in range(len(base_headers) + 1, len(headers) + 1, 3):
@@ -486,12 +474,12 @@ async def export_personnel_excel(current_user: dict = Depends(get_current_user))
     yellow_fill = PatternFill("solid", fgColor="FEF3C7")
     red_fill = PatternFill("solid", fgColor="FEE2E2")
     sheet.conditional_formatting.add(
-        f"H5:H{max_row}",
-        FormulaRule(formula=["$H5=\"Uygun\""], fill=green_fill),
+        f"G5:G{max_row}",
+        FormulaRule(formula=["$G5=\"Uygun\""], fill=green_fill),
     )
     sheet.conditional_formatting.add(
-        f"H5:H{max_row}",
-        FormulaRule(formula=["$H5=\"Kısıtlı\""], fill=red_fill),
+        f"G5:G{max_row}",
+        FormulaRule(formula=["$G5=\"Kısıtlı\""], fill=red_fill),
     )
     for status_column in range(len(base_headers) + 3, len(headers) + 1, 3):
         letter = get_column_letter(status_column)
@@ -518,11 +506,11 @@ async def export_personnel_excel(current_user: dict = Depends(get_current_user))
 async def get_personnel_detail(personnel_id: str, current_user: dict = Depends(get_current_user)):
     if DEMO_MODE:
         demo_map = {
-            "demo_p_0": {"id": "demo_p_0", "full_name": "Ahmet Yılmaz", "tc_number": "12345678900", "company": "Demolife İnşaat", "phone": "+90 555 111 22 33", "assignment_end": (datetime.now() + timedelta(days=60)).isoformat()},
-            "demo_p_1": {"id": "demo_p_1", "full_name": "Mehmet Demir", "tc_number": "12345678901", "company": "Demolife İnşaat", "phone": "+90 555 222 33 44", "assignment_end": (datetime.now() + timedelta(days=45)).isoformat()},
-            "demo_p_2": {"id": "demo_p_2", "full_name": "Ayşe Kaya", "tc_number": "12345678902", "company": "Yıldız Liman", "phone": "+90 555 333 44 55", "assignment_end": (datetime.now() + timedelta(days=10)).isoformat()},
-            "demo_p_3": {"id": "demo_p_3", "full_name": "Fatma Çelik", "tc_number": "12345678903", "company": "Yıldız Liman", "phone": "+90 555 444 55 66", "assignment_end": (datetime.now() - timedelta(days=5)).isoformat()},
-            "demo_p_4": {"id": "demo_p_4", "full_name": "Can Özkan", "tc_number": "12345678904", "company": "Atlas Tersane", "phone": "+90 555 555 66 77", "assignment_end": (datetime.now() + timedelta(days=90)).isoformat()},
+            "demo_p_0": {"id": "demo_p_0", "full_name": "Ahmet Yılmaz", "company": "Demolife İnşaat", "phone": "+90 555 111 22 33", "assignment_end": (datetime.now() + timedelta(days=60)).isoformat()},
+            "demo_p_1": {"id": "demo_p_1", "full_name": "Mehmet Demir", "company": "Demolife İnşaat", "phone": "+90 555 222 33 44", "assignment_end": (datetime.now() + timedelta(days=45)).isoformat()},
+            "demo_p_2": {"id": "demo_p_2", "full_name": "Ayşe Kaya", "company": "Yıldız Liman", "phone": "+90 555 333 44 55", "assignment_end": (datetime.now() + timedelta(days=10)).isoformat()},
+            "demo_p_3": {"id": "demo_p_3", "full_name": "Fatma Çelik", "company": "Yıldız Liman", "phone": "+90 555 444 55 66", "assignment_end": (datetime.now() - timedelta(days=5)).isoformat()},
+            "demo_p_4": {"id": "demo_p_4", "full_name": "Can Özkan", "company": "Atlas Tersane", "phone": "+90 555 555 66 77", "assignment_end": (datetime.now() + timedelta(days=90)).isoformat()},
         }
         personnel = demo_map.get(personnel_id)
         if not personnel:
@@ -579,7 +567,7 @@ async def get_personnel_detail(personnel_id: str, current_user: dict = Depends(g
             },
         }
 
-    personnel = await db.personnel.find_one({"id": personnel_id}, {"_id": 0})
+    personnel = await db.personnel.find_one({"id": personnel_id}, {"_id": 0, "tc_number": 0})
     if not personnel:
         raise HTTPException(status_code=404, detail="Personnel not found")
 
@@ -747,7 +735,6 @@ async def bulk_import_personnel(file: UploadFile = File(...), current_user: dict
             "Company": "Şirket",
             "Assignment Start": "Görev Başlangıç",
             "Assignment End": "Görev Bitiş",
-            "ID Number": "TC Kimlik No",
             "Phone": "Telefon",
             "License Plate": "Plaka",
             "Photo URL": "Fotoğraf URL"
@@ -800,15 +787,10 @@ async def bulk_import_personnel(file: UploadFile = File(...), current_user: dict
                 assignment_start = convert_date(assignment_start) if assignment_start else None
                 assignment_end = convert_date(assignment_end) if assignment_end else None
 
-                tc_number = str(row.get("TC Kimlik No", "")).strip()
-                if not tc_number:
-                    tc_number = f"AUTO_{int(datetime.now(timezone.utc).timestamp() * 1000)}_{index}"
-
                 personnel_id = f"{new_id('personnel')}_{index}"
                 personnel_doc = {
                     "id": personnel_id,
                     "full_name": full_name,
-                    "tc_number": tc_number,
                     "company": company,
                     "phone": str(row.get("Telefon", "")).strip() if pd.notna(row.get("Telefon")) else None,
                     "license_plate": str(row.get("Plaka", "")).strip() if pd.notna(row.get("Plaka")) else None,
@@ -827,7 +809,7 @@ async def bulk_import_personnel(file: UploadFile = File(...), current_user: dict
                 personnel_batch.append(personnel_doc)
 
                 for col in df.columns:
-                    if col not in required_columns and col not in ["Ad Soyad", "TC Kimlik No", "Telefon", "Plaka", "Fotoğraf URL", "Görev Başlangıç", "Görev Bitiş"]:
+                    if col not in required_columns and col not in ["Ad Soyad", "TC Kimlik No", "ID Number", "Telefon", "Plaka", "Fotoğraf URL", "Görev Başlangıç", "Görev Bitiş"]:
                         doc_type_id = doc_type_map_tr.get(col) or doc_type_map_en.get(col)
                         if doc_type_id and pd.notna(row.get(col)):
                             expiry_date_raw = str(row[col]).strip()

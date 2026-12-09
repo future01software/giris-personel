@@ -30,7 +30,7 @@ _IN_VALUES = {"IN", "APPROVED", "ALLOW", "ALLOWED", "ACCEPTED", "OK"}
 _LOG_PROJECTION = {
     "_id": 0, "id": 1, "person_id": 1, "personnel_id": 1, "action": 1, "decision": 1,
     "created_at_ts": 1, "timestamp_ts": 1, "created_at": 1, "timestamp": 1, "gate": 1,
-    "person_full_name": 1, "person_company": 1, "person_tc_number": 1, "auto_closed": 1,
+    "person_full_name": 1, "person_company": 1, "auto_closed": 1,
 }
 
 
@@ -72,7 +72,6 @@ def _presence_update(log: dict) -> Optional[tuple[dict, dict]]:
         "last_log_id": log.get("id"),
         "person_full_name": log.get("person_full_name") or "",
         "person_company": log.get("person_company") or "",
-        "person_tc_number": log.get("person_tc_number") or "",
         "auto_closed": bool(log.get("auto_closed")),
     }
     # Sadece daha yeni hareket eski durumu ezebilir. Daha yeni bir kayıt varsa filtre eşleşmez,

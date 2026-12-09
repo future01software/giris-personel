@@ -17,8 +17,25 @@ logger = logging.getLogger(__name__)
 
 app = FastAPI()
 
+async def _ws_user(token):
+    """Canlı yayın kanalı için oturum kontrolü (HTTP isteklerindeki ile aynı JWT)."""
+    if not isinstance(token, str) or not token:
+        return None
+    from fastapi.security import HTTPAuthorizationCredentials
+    from app.deps import get_current_user
+    try:
+        return await get_current_user(HTTPAuthorizationCredentials(scheme="Bearer", credentials=token))
+    except Exception:
+        return None
+
+
 @app.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket):
+    # Giriş yapmamış kimse personel bilgisi yayınını dinleyemesin
+    user = await _ws_user(websocket.query_params.get("token"))
+    if not user:
+        await websocket.close(code=1008)  # policy violation
+        return
     await manager.connect(websocket)
     try:
         while True:

@@ -115,7 +115,9 @@ async def me(current_user: dict = Depends(get_current_user)):
 
 @router.post("/forgot-password")
 async def forgot_password(data: dict):
-    email = norm_email(data.get("email", ""))
+    raw_email = data.get("email") if isinstance(data, dict) else None
+    # Sadece düz metin: {"$ne": ...} gibi sorgu nesneleri veritabanına gitmesin
+    email = norm_email(raw_email) if isinstance(raw_email, str) else ""
     if not email:
         raise HTTPException(status_code=400, detail="Email is required")
         
@@ -168,11 +170,15 @@ async def forgot_password(data: dict):
 
 @router.post("/reset-password")
 async def reset_password(data: dict):
-    token = data.get("token")
-    new_password = data.get("new_password")
-    
-    if not token or not new_password:
+    token = data.get("token") if isinstance(data, dict) else None
+    new_password = data.get("new_password") if isinstance(data, dict) else None
+
+    # Sadece düz metin kabul edilir. Aksi halde {"$ne": null} gibi bir nesne gönderilerek
+    # token bilinmeden başka birinin şifresi değiştirilebiliyordu.
+    if not isinstance(token, str) or not isinstance(new_password, str) or not token or not new_password:
         raise HTTPException(status_code=400, detail="Token and new password are required")
+    if len(token) < 20:
+        raise HTTPException(status_code=400, detail="Invalid or expired token")
         
     user = await db.users.find_one({"reset_token": token})
     if not user:
