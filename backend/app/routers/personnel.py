@@ -301,9 +301,20 @@ async def get_personnel_companies(current_user: dict = Depends(get_current_user)
 
 @router.get("/export/excel")
 async def export_personnel_excel(current_user: dict = Depends(get_current_user)):
-    """Acil durum yedeği: makrolu Excel (.xlsm) — Panel, Personel, Kapı Defteri. Bkz. app/excel_backup.py"""
+    """Acil durum yedeği (yönetici): makrolu Excel — Panel, Personel ve evraklar, Kapı Defteri."""
     await require_role(current_user, ["admin"])
+    return await _backup_response(security=False)
 
+
+@router.get("/export/excel/guvenlik")
+async def export_security_excel(current_user: dict = Depends(get_current_user)):
+    """Güvenlik sürümü: yalnızca ad, firma, giriş yetkisi, izin son günü ve içeride bilgisi
+    (telefon, plaka, evrak adları ve engel nedenleri yok — KVKK veri en aza indirme)."""
+    await require_role(current_user, ["admin", "security"])
+    return await _backup_response(security=True)
+
+
+async def _backup_response(security: bool):
     personnel = await db.personnel.find({}, {"_id": 0, "tc_number": 0}).sort("full_name", 1).to_list(200000)
     document_types = await db.document_types.find({}, {"_id": 0}).sort("name_tr", 1).to_list(1000)
     documents = await db.personnel_documents.find({}, {"_id": 0}).to_list(500000)
@@ -364,8 +375,11 @@ async def export_personnel_excel(current_user: dict = Depends(get_current_user))
         ))
 
     export_time = datetime.now(TR_TZ)
-    content = await run_in_threadpool(build_backup_workbook, persons, doc_types, inside_rows, export_time)
-    filename = f"Clear2Work_Acil_Durum_{export_time.strftime('%Y-%m-%d_%H%M')}.xlsm"
+    content = await run_in_threadpool(
+        lambda: build_backup_workbook(persons, doc_types, inside_rows, export_time, security=security)
+    )
+    prefix = "Clear2Work_Guvenlik" if security else "Clear2Work_Acil_Durum"
+    filename = f"{prefix}_{export_time.strftime('%Y-%m-%d_%H%M')}.xlsm"
     return StreamingResponse(
         io.BytesIO(content),
         media_type="application/vnd.ms-excel.sheet.macroEnabled.12",

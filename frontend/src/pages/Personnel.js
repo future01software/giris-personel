@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 // import Layout from '../components/Layout';
 import { Plus, Trash2, Eye, Upload, Download, Search, X, ChevronRight } from 'lucide-react';
+import { downloadBackupExcel } from '../utils/backupDownload';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { toast } from 'sonner';
@@ -349,23 +350,10 @@ const Personnel = () => {
     }
   };
 
-  const downloadPersonnelBackup = async () => {
-    setExporting(true);
+  const downloadPersonnelBackup = async (kind = 'full') => {
+    setExporting(kind);
     try {
-      const response = await axios.get(`${API}/personnel/export/excel`, {
-        responseType: 'blob',
-      });
-      const disposition = response.headers['content-disposition'] || '';
-      const filenameMatch = disposition.match(/filename="?([^"]+)"?/i);
-      const filename = filenameMatch?.[1] || `Clear2Work_Acil_Durum_${new Date().toISOString().slice(0, 10)}.xlsm`;
-      const url = URL.createObjectURL(response.data);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = filename;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
+      await downloadBackupExcel(kind);
       toast.success(t('personnelBackupDownloaded'));
     } catch (error) {
       toast.error(error.response?.data?.detail || t('personnelBackupFailed'));
@@ -405,15 +393,28 @@ const Personnel = () => {
         <h1 className="page-title">
           {t('personnel')}
         </h1>
-        <Button
-          type="button"
-          onClick={downloadPersonnelBackup}
-          disabled={exporting}
-          className="w-full sm:w-auto rounded-xl bg-[#0B4778] text-white hover:bg-[#083A63]"
-        >
-          <Download className="mr-2 h-4 w-4" />
-          {exporting ? t('preparingExcel') : t('downloadPersonnelBackup')}
-        </Button>
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+          <Button
+            type="button"
+            onClick={() => downloadPersonnelBackup('security')}
+            disabled={!!exporting}
+            variant="outline"
+            className="w-full sm:w-auto rounded-xl border-[#0B4778] text-[#0B4778] dark:border-sky-400 dark:text-sky-300"
+            title={t('securityBackupHint')}
+          >
+            <Download className="mr-2 h-4 w-4" />
+            {exporting === 'security' ? t('preparingExcel') : t('downloadSecurityBackup')}
+          </Button>
+          <Button
+            type="button"
+            onClick={() => downloadPersonnelBackup('full')}
+            disabled={!!exporting}
+            className="w-full sm:w-auto rounded-xl bg-[#0B4778] text-white hover:bg-[#083A63]"
+          >
+            <Download className="mr-2 h-4 w-4" />
+            {exporting === 'full' ? t('preparingExcel') : t('downloadPersonnelBackup')}
+          </Button>
+        </div>
       </div>
 
       {/* Premium Action Grid */}

@@ -154,13 +154,17 @@ def build_backup_workbook(
     inside_rows: List[InsideRow],
     export_time: datetime,
     with_macros: bool = True,
+    security: bool = False,
 ) -> bytes:
+    """security=True: güvenlik görevlisi sürümü — yalnızca ad, firma, giriş yetkisi, izin son günü ve
+    içeride bilgisi. Telefon, plaka, evrak adları/tarihleri, engel nedenleri ve yönetici notları yer almaz."""
     today = export_time.date()
     use_vba = with_macros and os.path.exists(VBA_PROJECT_PATH)
 
     out = io.BytesIO()
     wb = xlsxwriter.Workbook(out, {"in_memory": True, "strings_to_formulas": False, "strings_to_urls": False})
-    wb.set_properties({"title": "Clear2Work Acil Durum Yedeği", "company": "Clear2Work"})
+    wb.set_properties({"title": "Clear2Work Güvenlik Yedeği" if security else "Clear2Work Acil Durum Yedeği",
+                       "company": "Clear2Work"})
     wb.set_calc_mode("auto")
     if use_vba:
         wb.add_vba_project(VBA_PROJECT_PATH)
@@ -187,92 +191,98 @@ def build_backup_workbook(
         return f"{PERSONEL}!${L}${r1}:${L}${rN}"
 
     # ---------------- Personel ----------------
-    C_NAME, C_COMP, C_PHONE, C_PLATE, C_START, C_END, C_BLOCK = range(7)
-    C_ACCESS, C_REASON, C_INSIDE, C_LAST, C_SNAP, C_NOTE = range(7, 13)
-    C_DOC0 = 13
-    doc_cols = {dt.id: C_DOC0 + 3 * i for i, dt in enumerate(doc_types)}
-    last_col = C_DOC0 + 3 * len(doc_types) - 1 if doc_types else C_NOTE
-
-    _title(pers, F, "Personel ve Evraklar",
-           f"Yedek: {export_time:%d.%m.%Y %H:%M} · 'Giriş Yetkisi', 'Engel Nedeni' ve 'Kalan Gün' her açılışta bugünün "
-           "tarihine göre yeniden hesaplanır. 'Yönetici Engeli'ni buradan Evet/Hayır yapabilirsiniz.", last_col)
-    headers = ["Ad Soyad", "Firma", "Telefon", "Plaka", "Görev Başlangıç", "Görev Bitiş", "Yönetici Engeli",
-               "Giriş Yetkisi", "Engel Nedeni", "İçeride", "Son Hareket (defter)", "Yedek Anında İçeride",
-               "Yönetici Notu"]
-    widths = [26, 22, 15, 12, 13, 13, 11, 12, 38, 9, 13, 12, 24]
-    for dt in doc_types:
-        tag = " *" if dt.mandatory else ""
-        headers += [f"{dt.name}{tag}\nSon Geçerlilik", f"{dt.name}\nKalan Gün", f"{dt.name}\nDurum"]
-        widths += [14, 9, 13]
-    for c, (h, w) in enumerate(zip(headers, widths)):
-        pers.write_string(3, c, h, F.header)
-        pers.set_column(c, c, w)
-    pers.set_row(3, 44)
-    pers.freeze_panes(FIRST_ROW, 1)
-    pers.autofilter(3, 0, last, last_col)
-
     defter_c = f"{_sheet_ref(DEFTER)}!$C${FIRST_ROW + 1}:$C${FIRST_ROW + DEFTER_ROWS}"
     defter_d = f"{_sheet_ref(DEFTER)}!$D${FIRST_ROW + 1}:$D${FIRST_ROW + DEFTER_ROWS}"
-
-    for i, p in enumerate(persons):
-        r = FIRST_ROW + i
-        er = r + 1
-        A = lambda c: f"${xl_col_to_name(c)}{er}"  # noqa: E731
-
-        pers.write_string(r, C_NAME, p.name or "", F.cell_bold)
-        pers.write_string(r, C_COMP, p.company or "", F.cell)
-        pers.write_string(r, C_PHONE, p.phone or "", F.cell)
-        pers.write_string(r, C_PLATE, p.plate or "", F.cell)
-        _write_date(pers, r, C_START, p.start, F)
-        _write_date(pers, r, C_END, p.end, F)
-        pers.write_string(r, C_BLOCK, "Evet" if p.blocked else "Hayır", F.cell_center)
-
-        # Engel nedeni — MID(…,3,…) baştaki "; " ayracını atar
-        pieces = [
-            f'IF({A(C_BLOCK)}="Evet","; Yönetici engeli","")',
-            f'IF(AND(ISNUMBER({A(C_START)}),{A(C_START)}>TODAY()),"; Görevlendirme başlamadı","")',
-            f'IF(AND(ISNUMBER({A(C_END)}),{A(C_END)}<TODAY()),"; Görevlendirme bitti","")',
-        ]
-        for dt in doc_types:
-            if not dt.mandatory:
-                continue
-            x = A(doc_cols[dt.id])
-            pieces.append(
-                f'IF({x}="",{_q("; " + dt.name + " eksik")},IF(NOT(ISNUMBER({x})),'
-                f'{_q("; " + dt.name + " tarihi geçersiz")},IF({x}<TODAY(),{_q("; " + dt.name + " süresi dolmuş")},"")))'
-            )
-        reason = block_reasons(p, doc_types, today)
-        pers.write_formula(r, C_REASON, f"=MID({'&'.join(pieces)},3,2000)", F.cell_wrap, reason)
-        pers.write_formula(r, C_ACCESS, f'=IF({A(C_REASON)}="","{UYGUN}","{KISITLI}")', F.cell_center,
-                           UYGUN if not reason else KISITLI)
-        pers.write_formula(r, C_LAST, f'=IFERROR(LOOKUP(2,1/({defter_c}={A(C_NAME)}),{defter_d}),"")', F.cell_center, "")
-        snap = "Evet" if p.inside else "Hayır"
-        pers.write_formula(r, C_INSIDE, f'=IF({A(C_LAST)}="",{A(C_SNAP)},IF({A(C_LAST)}="{GIRIS}","Evet","Hayır"))',
-                           F.cell_center, snap)
-        pers.write_string(r, C_SNAP, snap, F.cell_center)
-        pers.write_string(r, C_NOTE, p.block_note or "", F.cell_wrap)
-
-        for dt in doc_types:
-            c = doc_cols[dt.id]
-            v = p.docs.get(dt.id)
-            _write_date(pers, r, c, v, F)
-            x, y = A(c), A(c + 1)
-            left = _days_left(v, today)
-            pers.write_formula(r, c + 1, f'=IF(ISNUMBER({x}),{x}-TODAY(),"")', F.cell_center,
-                               left if left is not None else "")
-            pers.write_formula(
-                r, c + 2,
-                f'=IF({x}="","{"Eksik" if dt.mandatory else "Yok"}",IF(NOT(ISNUMBER({x})),"Geçersiz Tarih",'
-                f'IF({y}<0,"Süresi Doldu",IF({y}<={int(dt.warning_days)},"Yaklaşıyor","Geçerli"))))',
-                F.cell_center, doc_status(v, today, dt.warning_days, dt.mandatory))
-
     rng = lambda c: f"{xl_col_to_name(c)}{r1}:{xl_col_to_name(c)}{rN}"  # noqa: E731
-    pers.data_validation(rng(C_BLOCK), {"validate": "list", "source": ["Evet", "Hayır"]})
-    _status_cf(pers, rng(C_ACCESS), F)
-    pers.conditional_format(rng(C_BLOCK), {"type": "cell", "criteria": "==", "value": '"Evet"', "format": F.cf_red})
-    pers.conditional_format(rng(C_INSIDE), {"type": "cell", "criteria": "==", "value": '"Evet"', "format": F.cf_blue})
-    for dt in doc_types:
-        _doc_cf(pers, rng(doc_cols[dt.id] + 2), F)
+    if security:
+        doc_cols = {}
+        C_NAME, C_COMP, C_LIMIT, C_ACCESS, C_REASON, C_INSIDE, C_LAST = _personel_security(
+            pers, F, persons, doc_types, today, export_time, defter_c, defter_d, last, rng)
+    else:
+        C_NAME, C_COMP, C_PHONE, C_PLATE, C_START, C_END, C_BLOCK = range(7)
+        C_ACCESS, C_REASON, C_INSIDE, C_LAST, C_SNAP, C_NOTE = range(7, 13)
+        C_DOC0 = 13
+        doc_cols = {dt.id: C_DOC0 + 3 * i for i, dt in enumerate(doc_types)}
+        last_col = C_DOC0 + 3 * len(doc_types) - 1 if doc_types else C_NOTE
+
+        _title(pers, F, "Personel ve Evraklar",
+               f"Yedek: {export_time:%d.%m.%Y %H:%M} · 'Giriş Yetkisi', 'Engel Nedeni' ve 'Kalan Gün' her açılışta bugünün "
+               "tarihine göre yeniden hesaplanır. 'Yönetici Engeli'ni buradan Evet/Hayır yapabilirsiniz.", last_col)
+        headers = ["Ad Soyad", "Firma", "Telefon", "Plaka", "Görev Başlangıç", "Görev Bitiş", "Yönetici Engeli",
+                   "Giriş Yetkisi", "Engel Nedeni", "İçeride", "Son Hareket (defter)", "Yedek Anında İçeride",
+                   "Yönetici Notu"]
+        widths = [26, 22, 15, 12, 13, 13, 11, 12, 38, 9, 13, 12, 24]
+        for dt in doc_types:
+            tag = " *" if dt.mandatory else ""
+            headers += [f"{dt.name}{tag}\nSon Geçerlilik", f"{dt.name}\nKalan Gün", f"{dt.name}\nDurum"]
+            widths += [14, 9, 13]
+        for c, (h, w) in enumerate(zip(headers, widths)):
+            pers.write_string(3, c, h, F.header)
+            pers.set_column(c, c, w)
+        pers.set_row(3, 44)
+        pers.freeze_panes(FIRST_ROW, 1)
+        pers.autofilter(3, 0, last, last_col)
+
+
+        for i, p in enumerate(persons):
+            r = FIRST_ROW + i
+            er = r + 1
+            A = lambda c: f"${xl_col_to_name(c)}{er}"  # noqa: E731
+
+            pers.write_string(r, C_NAME, p.name or "", F.cell_bold)
+            pers.write_string(r, C_COMP, p.company or "", F.cell)
+            pers.write_string(r, C_PHONE, p.phone or "", F.cell)
+            pers.write_string(r, C_PLATE, p.plate or "", F.cell)
+            _write_date(pers, r, C_START, p.start, F)
+            _write_date(pers, r, C_END, p.end, F)
+            pers.write_string(r, C_BLOCK, "Evet" if p.blocked else "Hayır", F.cell_center)
+
+            # Engel nedeni — MID(…,3,…) baştaki "; " ayracını atar
+            pieces = [
+                f'IF({A(C_BLOCK)}="Evet","; Yönetici engeli","")',
+                f'IF(AND(ISNUMBER({A(C_START)}),{A(C_START)}>TODAY()),"; Görevlendirme başlamadı","")',
+                f'IF(AND(ISNUMBER({A(C_END)}),{A(C_END)}<TODAY()),"; Görevlendirme bitti","")',
+            ]
+            for dt in doc_types:
+                if not dt.mandatory:
+                    continue
+                x = A(doc_cols[dt.id])
+                pieces.append(
+                    f'IF({x}="",{_q("; " + dt.name + " eksik")},IF(NOT(ISNUMBER({x})),'
+                    f'{_q("; " + dt.name + " tarihi geçersiz")},IF({x}<TODAY(),{_q("; " + dt.name + " süresi dolmuş")},"")))'
+                )
+            reason = block_reasons(p, doc_types, today)
+            pers.write_formula(r, C_REASON, f"=MID({'&'.join(pieces)},3,2000)", F.cell_wrap, reason)
+            pers.write_formula(r, C_ACCESS, f'=IF({A(C_REASON)}="","{UYGUN}","{KISITLI}")', F.cell_center,
+                               UYGUN if not reason else KISITLI)
+            pers.write_formula(r, C_LAST, f'=IFERROR(LOOKUP(2,1/({defter_c}={A(C_NAME)}),{defter_d}),"")', F.cell_center, "")
+            snap = "Evet" if p.inside else "Hayır"
+            pers.write_formula(r, C_INSIDE, f'=IF({A(C_LAST)}="",{A(C_SNAP)},IF({A(C_LAST)}="{GIRIS}","Evet","Hayır"))',
+                               F.cell_center, snap)
+            pers.write_string(r, C_SNAP, snap, F.cell_center)
+            pers.write_string(r, C_NOTE, p.block_note or "", F.cell_wrap)
+
+            for dt in doc_types:
+                c = doc_cols[dt.id]
+                v = p.docs.get(dt.id)
+                _write_date(pers, r, c, v, F)
+                x, y = A(c), A(c + 1)
+                left = _days_left(v, today)
+                pers.write_formula(r, c + 1, f'=IF(ISNUMBER({x}),{x}-TODAY(),"")', F.cell_center,
+                                   left if left is not None else "")
+                pers.write_formula(
+                    r, c + 2,
+                    f'=IF({x}="","{"Eksik" if dt.mandatory else "Yok"}",IF(NOT(ISNUMBER({x})),"Geçersiz Tarih",'
+                    f'IF({y}<0,"Süresi Doldu",IF({y}<={int(dt.warning_days)},"Yaklaşıyor","Geçerli"))))',
+                    F.cell_center, doc_status(v, today, dt.warning_days, dt.mandatory))
+
+        rng = lambda c: f"{xl_col_to_name(c)}{r1}:{xl_col_to_name(c)}{rN}"  # noqa: E731
+        pers.data_validation(rng(C_BLOCK), {"validate": "list", "source": ["Evet", "Hayır"]})
+        _status_cf(pers, rng(C_ACCESS), F)
+        pers.conditional_format(rng(C_BLOCK), {"type": "cell", "criteria": "==", "value": '"Evet"', "format": F.cf_red})
+        pers.conditional_format(rng(C_INSIDE), {"type": "cell", "criteria": "==", "value": '"Evet"', "format": F.cf_blue})
+        for dt in doc_types:
+            _doc_cf(pers, rng(doc_cols[dt.id] + 2), F)
 
     # ---------------- Kapı Defteri ----------------
     _title(defter, F, "Kapı Defteri — sistem kapalıyken giriş/çıkış kaydı",
@@ -319,12 +329,16 @@ def build_backup_workbook(
     inside_ws.write_string(FIRST_ROW + len(inside_rows) + 1, 0, f"Toplam: {len(inside_rows)} kişi", F.bold)
 
     # ---------------- Yardım ----------------
-    _help(help_ws, F, use_vba)
+    _help(help_ws, F, use_vba, security)
 
     # ---------------- Panel ----------------
-    _panel(wb, panel, F, persons, doc_types, doc_cols, today, export_time, pcol,
-           (C_NAME, C_COMP, C_PHONE, C_PLATE, C_START, C_END, C_ACCESS, C_REASON, C_INSIDE, C_LAST),
-           r1, rN, use_vba)
+    if security:
+        _panel_security(panel, F, persons, doc_types, today, export_time, pcol,
+                        (C_NAME, C_COMP, C_LIMIT, C_ACCESS, C_REASON, C_INSIDE, C_LAST), use_vba)
+    else:
+        _panel(wb, panel, F, persons, doc_types, doc_cols, today, export_time, pcol,
+               (C_NAME, C_COMP, C_PHONE, C_PLATE, C_START, C_END, C_ACCESS, C_REASON, C_INSIDE, C_LAST),
+               r1, rN, use_vba)
 
     # Makroların kullandığı adlar
     wb.define_name("PanelKisi", f"={PANEL}!$C$10")
@@ -539,7 +553,170 @@ def _panel(wb, ws, F, persons, doc_types, doc_cols, today, export_time, pcol, co
 
 
 # ---------------------------------------------------------------------------
-def _help(ws, F, use_vba):
+# Güvenlik sürümü (veri en aza indirilmiş)
+# ---------------------------------------------------------------------------
+def security_view(p: Person, doc_types: List[DocType]):
+    """(kalıcı engel, izin başlangıcı, izin son günü). Tam sürümdeki kuralla aynı sonucu verir:
+    yönetici engeli veya eksik/okunamayan zorunlu evrak = kalıcı engel (sistem kapalıyken değişemez);
+    izin son günü = görevlendirme bitişi ile zorunlu evrakların en erken son geçerlilik tarihi."""
+    perm = bool(p.blocked)
+    limits = [p.end] if isinstance(p.end, date) else []
+    for dt in doc_types:
+        if not dt.mandatory:
+            continue
+        v = p.docs.get(dt.id)
+        if isinstance(v, date):
+            limits.append(v)
+        else:
+            perm = True
+    start = p.start if isinstance(p.start, date) else None
+    return perm, start, (min(limits) if limits else None)
+
+
+def security_reason(perm: bool, start, limit, today: date) -> str:
+    parts = []
+    if perm:
+        parts.append("Giriş engelli (yöneticiye sorun)")
+    if start and start > today:
+        parts.append("İzni henüz başlamadı")
+    if limit and limit < today:
+        parts.append("İzin süresi doldu")
+    return "; ".join(parts)
+
+
+def _personel_security(ws, F, persons, doc_types, today, export_time, defter_c, defter_d, last, rng):
+    C_NAME, C_COMP, C_START, C_LIMIT, C_PERM, C_ACCESS, C_REASON, C_INSIDE, C_LAST, C_SNAP = range(10)
+    _title(ws, F, "Personel — giriş yetkisi listesi",
+           f"Yedek: {export_time:%d.%m.%Y %H:%M} · 'Giriş Yetkisi' her açılışta bugünün tarihine göre yeniden hesaplanır. "
+           "İçeride olanları görmek için 'İçeride' sütununu 'Evet' olarak süzün.", C_SNAP)
+    headers = ["Ad Soyad", "Firma", "İzin Başlangıcı", "İzin Son Günü", "Engel", "Giriş Yetkisi", "Durum",
+               "İçeride", "Son Hareket (defter)", "Yedek Anında İçeride"]
+    widths = [28, 24, 13, 13, 9, 13, 32, 9, 13, 12]
+    for c, (h, w) in enumerate(zip(headers, widths)):
+        ws.write_string(3, c, h, F.header)
+        ws.set_column(c, c, w)
+    ws.set_row(3, 36)
+    ws.freeze_panes(FIRST_ROW, 1)
+    ws.autofilter(3, 0, last, C_SNAP)
+    for i, p in enumerate(persons):
+        r = FIRST_ROW + i
+        er = r + 1
+        A = lambda c: f"${xl_col_to_name(c)}{er}"  # noqa: E731
+        perm, start, limit = security_view(p, doc_types)
+        ws.write_string(r, C_NAME, p.name or "", F.cell_bold)
+        ws.write_string(r, C_COMP, p.company or "", F.cell)
+        _write_date(ws, r, C_START, start, F)
+        _write_date(ws, r, C_LIMIT, limit, F)
+        ws.write_string(r, C_PERM, "Evet" if perm else "Hayır", F.cell_center)
+        reason = security_reason(perm, start, limit, today)
+        ws.write_formula(
+            r, C_REASON,
+            f'=MID(IF({A(C_PERM)}="Evet","; Giriş engelli (yöneticiye sorun)","")'
+            f'&IF(AND(ISNUMBER({A(C_START)}),{A(C_START)}>TODAY()),"; İzni henüz başlamadı","")'
+            f'&IF(AND(ISNUMBER({A(C_LIMIT)}),{A(C_LIMIT)}<TODAY()),"; İzin süresi doldu",""),3,500)',
+            F.cell_wrap, reason)
+        ws.write_formula(r, C_ACCESS, f'=IF({A(C_REASON)}="","{UYGUN}","{KISITLI}")', F.cell_center,
+                         UYGUN if not reason else KISITLI)
+        ws.write_formula(r, C_LAST, f'=IFERROR(LOOKUP(2,1/({defter_c}={A(C_NAME)}),{defter_d}),"")', F.cell_center, "")
+        snap = "Evet" if p.inside else "Hayır"
+        ws.write_formula(r, C_INSIDE, f'=IF({A(C_LAST)}="",{A(C_SNAP)},IF({A(C_LAST)}="{GIRIS}","Evet","Hayır"))',
+                         F.cell_center, snap)
+        ws.write_string(r, C_SNAP, snap, F.cell_center)
+    _status_cf(ws, rng(C_ACCESS), F)
+    ws.conditional_format(rng(C_PERM), {"type": "cell", "criteria": "==", "value": '"Evet"', "format": F.cf_red})
+    ws.conditional_format(rng(C_INSIDE), {"type": "cell", "criteria": "==", "value": '"Evet"', "format": F.cf_blue})
+    return C_NAME, C_COMP, C_LIMIT, C_ACCESS, C_REASON, C_INSIDE, C_LAST
+
+
+def _panel_security(ws, F, persons, doc_types, today, export_time, pcol, cols, use_vba):
+    C_NAME, C_COMP, C_LIMIT, C_ACCESS, C_REASON, C_INSIDE, C_LAST = cols
+    ws.hide_gridlines(2)
+    ws.set_column("A:A", 2)
+    ws.set_column("B:M", 12.5)
+    ws.set_column("N:N", 2)
+    ws.set_column("O:O", None, None, {"hidden": True})
+    ws.set_zoom(110)
+    ws.merge_range("B1:M1", "CLEAR2WORK  ·  GÜVENLİK PANELİ", F.banner)
+    ws.set_row(0, 36)
+    ws.merge_range("B2:I2", f"Yedek alındı: {export_time:%d.%m.%Y %H:%M}   ·   Sistem kapalıyken kapı kontrolü için.", F.sub)
+    ws.write_string("K2", "Bugün:", F.sub_right)
+    ws.merge_range("L2:M2", "", F.sub_date)
+    ws.write_formula("L2", "=TODAY()", F.sub_date, _serial(today))
+    age = f"TODAY()-DATE({export_time.year},{export_time.month},{export_time.day})"
+    ws.merge_range("B3:M3", "", F.warn)
+    ws.write_formula("B3", f'=IF({age}>=2,"⚠ Bu yedek "&{age}&" günlük. Yöneticiden yeni yedek isteyin.","")', F.warn, "")
+
+    views = [security_view(p, doc_types) for p in persons]
+    ok = sum(1 for (perm, st, lim) in views if not security_reason(perm, st, lim, today))
+    inside = sum(1 for p in persons if p.inside)
+    n = len(persons)
+    tiles = [
+        ("TOPLAM PERSONEL", f"=COUNTA({pcol(C_NAME)})", n, NAVY),
+        ("GİRİŞ UYGUN", f'=COUNTIF({pcol(C_ACCESS)},"{UYGUN}")', ok, GREEN),
+        ("GİRİŞ YOK", f'=COUNTIF({pcol(C_ACCESS)},"{KISITLI}")', n - ok, RED),
+        ("ŞU AN İÇERİDE", f'=COUNTIF({pcol(C_INSIDE)},"Evet")', inside, BLUE),
+    ]
+    for i, (label, formula, value, color) in enumerate(tiles):
+        c0, c1 = 1 + 3 * i, 3 + 3 * i
+        lf, vf = F.tile(color)
+        ws.merge_range(3, c0, 3, c1, label, lf)
+        ws.merge_range(4, c0, 5, c1, "", vf)
+        ws.write_formula(4, c0, formula, vf, value)
+    ws.set_row(3, 20)
+    ws.set_row(4, 26)
+    ws.set_row(5, 26)
+
+    ws.merge_range("B8:M8", "KAPI İŞLEMİ  ·  KİŞİ ARA", F.section)
+    ws.write_string("B10", "Kişi", F.label)
+    ws.merge_range("C10:F10", "", F.input)
+    ws.data_validation("C10", {"validate": "list", "source": f"={pcol(C_NAME)}", "error_type": "information"})
+    ws.set_row(9, 24)
+    ws.merge_range("C11:M11",
+                   "Listeden seçin veya KİŞİ ARA ile arayın; sonra GİRİŞ YAZ / ÇIKIŞ YAZ. Düğmeler çalışmıyorsa "
+                   "Kapı Defteri'ne elle yazın." if use_vba else
+                   "Listeden kişi seçin. Giriş/çıkışı Kapı Defteri sayfasına yazın.", F.hint)
+    ws.merge_range("B12:J12", "", F.message)
+    ws.write_string("B12", "Hazır.", F.message)
+    if use_vba:
+        btn = {"width": 118, "height": 34}
+        ws.insert_button("H10", {**btn, "macro": "GirisYaz", "caption": "GİRİŞ YAZ"})
+        ws.insert_button("J10", {**btn, "macro": "CikisYaz", "caption": "ÇIKIŞ YAZ"})
+        ws.insert_button("L10", {**btn, "macro": "KisiAra", "caption": "KİŞİ ARA"})
+        ws.insert_button("L12", {"width": 118, "height": 22, "macro": "Yenile", "caption": "YENİLE"})
+
+    ws.write_formula("O10", f"=IFERROR(MATCH($C$10,{pcol(C_NAME)},0),0)", None, 0)
+    ws.merge_range("B14:H14", "SEÇİLİ KİŞİ", F.section)
+
+    def pick(col):
+        rng = pcol(col)
+        return f'=IF($O$10=0,"",IF(INDEX({rng},$O$10)="","",INDEX({rng},$O$10)))'
+
+    card = [
+        ("Giriş Yetkisi", pick(C_ACCESS), F.card_big, 30),
+        ("Durum", pick(C_REASON), F.card_wrap, 26),
+        ("Firma", pick(C_COMP), F.card, None),
+        ("İzin Son Günü", pick(C_LIMIT), F.card_date, None),
+        ("Şu An İçeride", pick(C_INSIDE), F.card, None),
+        ("Son Hareket", pick(C_LAST), F.card, None),
+    ]
+    for i, (label, formula, fmt, height) in enumerate(card):
+        r = 15 + i
+        ws.write_string(r, 1, label, F.label)
+        ws.merge_range(r, 2, r, 7, "", fmt)
+        ws.write_formula(r, 2, formula, fmt, "")
+        if height:
+            ws.set_row(r, height)
+    _status_cf(ws, "C16:H16", F)
+    ws.conditional_format("C20:H20", {"type": "cell", "criteria": "==", "value": '"Evet"', "format": F.cf_blue})
+    ws.merge_range("B23:M23", "İçeride olanların listesi: Personel sayfası › 'İçeride' sütunu › süzgeç › Evet. "
+                              "Yedek anındaki liste: 'İçeridekiler (yedek anı)' sayfası.", F.hint)
+    ws.set_landscape()
+    ws.fit_to_pages(1, 0)
+    ws.set_paper(9)
+
+
+# ---------------------------------------------------------------------------
+def _help(ws, F, use_vba, security=False):
     ws.hide_gridlines(2)
     ws.set_column("A:A", 2)
     ws.set_column("B:B", 120)
@@ -564,8 +741,24 @@ def _help(ws, F, use_vba):
         ("Bu dosya kişisel veri içerir. Yalnızca yetkili kişilerin erişebildiği bir bilgisayarda saklayın, e-posta veya mesajla", ""),
         ("   paylaşmayın. Yeni yedek indirdiğinizde eskisini silin.", ""),
     ]
+    if security:
+        lines = [
+            ("Güvenlik yedeği nasıl kullanılır?", "h"),
+            ("1. Sistem kapalıyken kişiyi Panel'de seçin veya KİŞİ ARA'ya basın. 'Giriş Yetkisi' Uygun ise girebilir.", ""),
+            ("2. 'GİRİŞ YOK' çıkan kişiyi içeri almayın; 'Durum' satırı nedenini kısaca söyler. Ayrıntı için yöneticinize sorun.", ""),
+            ("3. GİRİŞ YAZ / ÇIKIŞ YAZ, Kapı Defteri'ne tarih-saatli kayıt ekler. Düğmeler çalışmazsa Kapı Defteri'ne elle yazın.", ""),
+            ("4. İçeride olanlar: Personel sayfasında 'İçeride' sütununu 'Evet' olarak süzün.", ""),
+            ("5. Sistem açılınca Kapı Defteri'ni yöneticinize verin.", ""),
+            ("", ""),
+            ("Düğmeleri (makroları) etkinleştirme", "h"),
+            ("Windows: Dosyaya sağ tıklayın › Özellikler › 'Engellemeyi kaldır' › Tamam; açınca 'İçeriği Etkinleştir'e basın.", ""),
+            ("Mac: Açarken 'Makroları Etkinleştir'i seçin.", ""),
+            ("", ""),
+            ("KVKK", "h"),
+            ("Bu dosya yalnızca kapı kontrolü için gereken bilgileri içerir. Başkasıyla paylaşmayın; yeni yedek gelince eskisini silin.", ""),
+        ]
     if not use_vba:
-        lines = [l for l in lines if "Makro" not in l[0] and "makro" not in l[0]]
+        lines = [l for l in lines if "Makro" not in l[0] and "makro" not in l[0] and "Düğme" not in l[0]]
     for i, (text, kind) in enumerate(lines):
         ws.write_string(1 + i, 1, text, F.help_h if kind == "h" else F.help)
 
