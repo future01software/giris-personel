@@ -1,10 +1,11 @@
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
 
 from app.db import db
 from app.deps import get_current_user, require_role
 from app.services.mailer import send_email
 from app.features import EMAIL_ENABLED
+from app.utils import latest_expiry_by_type, normalize_date_text, parse_end_dt
 
 router = APIRouter(prefix="/alerts", tags=["alerts"])
 
@@ -14,16 +15,17 @@ async def get_expiring_documents(days: int = 30, current_user: dict = Depends(ge
     await require_role(current_user, ["admin", "supervisor"])
 
     now = datetime.now(timezone.utc)
-    threshold_date = (now + timedelta(days=days)).isoformat()
 
     doc_types = await db.document_types.find({}, {"_id": 0}).to_list(100)
     doc_types_map = {dt["id"]: dt for dt in doc_types}
 
-    # Sadece threshold içindeki dokümanları çek (10000 yerine)
+    # Hepsi çekilir: yalnızca süresi dolanlara bakılırsa evrakın yenilendiği görülemez
     all_documents = await db.personnel_documents.find(
-        {"expiry_date": {"$lte": threshold_date}},
-        {"_id": 0}
-    ).to_list(5000)
+        {},
+        {"_id": 0, "personnel_id": 1, "document_type_id": 1, "expiry_date": 1}
+    ).to_list(None)
+    latest = latest_expiry_by_type(all_documents)
+    handled = set()
 
     # threshold içindekiler (expired dahil) — eski davranış korunur
     expiring_personnel = {}
@@ -48,9 +50,13 @@ async def get_expiring_documents(days: int = 30, current_user: dict = Depends(ge
             continue
 
         try:
-            expiry = datetime.fromisoformat(expiry_str) if isinstance(expiry_str, str) else expiry_str
-            if expiry.tzinfo is None:
-                expiry = expiry.replace(tzinfo=timezone.utc)
+            # Giriş kontrolüyle aynı kural: türün en güncel evrakı geçerlidir, bitiş günü sonuna kadar
+            key = (personnel_id, doc.get("document_type_id"))
+            expiry = parse_end_dt(expiry_str)
+            if expiry is None or key in handled or expiry != latest.get(key):
+                continue
+            handled.add(key)
+            expiry_str = normalize_date_text(expiry_str)
 
             days_until = (expiry - now).days
 

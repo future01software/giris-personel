@@ -57,14 +57,14 @@ export const AlertProvider = ({ children }) => {
                     if (!a.expiring_documents || a.expiring_documents.length === 0) return false;
 
                     const hasAlreadyExpiredDoc = a.expiring_documents.some(d => {
-                        return d.is_expired || (d.days_until_expiry !== undefined && d.days_until_expiry <= 0);
+                        return d.is_expired || (d.days_until_expiry !== undefined && d.days_until_expiry < 0);
                     });
 
                     if (hasAlreadyExpiredDoc) return false;
 
                     const futureExpiring = a.expiring_documents.filter(d => {
                         if (d.is_expired) return false;
-                        if (d.days_until_expiry !== undefined && d.days_until_expiry <= 0) return false;
+                        if (d.days_until_expiry !== undefined && d.days_until_expiry < 0) return false;
                         return true;
                     });
 
@@ -73,7 +73,7 @@ export const AlertProvider = ({ children }) => {
                 .map(a => ({
                     ...a,
                     expiring_documents: a.expiring_documents.filter(
-                        d => !d.is_expired && d.days_until_expiry > 0
+                        d => !d.is_expired && d.days_until_expiry >= 0
                     )
                 }));
 
