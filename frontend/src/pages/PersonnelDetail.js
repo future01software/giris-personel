@@ -8,7 +8,7 @@ import { ArrowLeft, Edit, Save, X, Plus, Trash2, User } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
-import LocalizedDateInput from '../components/LocalizedDateInput';
+import LocalizedDateInput, { reportDateValidity } from '../components/LocalizedDateInput';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { toast } from 'sonner';
 import axios from 'axios';
@@ -159,6 +159,7 @@ const PersonnelDetail = () => {
   }, [fetchData]);
 
   const handleSaveEdit = async () => {
+    if (!reportDateValidity()) return;
     try {
       await axios.put(`${API}/personnel/${id}`, editForm);
       toast.success(t('personnelUpdated'));
@@ -273,6 +274,7 @@ const PersonnelDetail = () => {
   };
 
   const handleUpdateDocument = async (doc) => {
+    if (!reportDateValidity()) return;
     try {
       if (isLocalDemoPerson(id)) {
         const expiryDate = addOneYear(editDocumentForm.expiry_date);

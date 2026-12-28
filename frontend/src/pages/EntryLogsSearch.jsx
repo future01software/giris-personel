@@ -222,6 +222,7 @@ const EntryLogsSearch = () => {
             <LocalizedDateInput
               value={day}
               onChange={(e) => setDay(e.target.value)}
+              allowEmpty={false}
               disabled={!useDayFilter}
               className="px-3 py-2 bg-white dark:bg-[#0A0A0A] border border-slate-200 dark:border-white/5 rounded-lg text-slate-900 dark:text-slate-100 text-sm disabled:opacity-60"
             />

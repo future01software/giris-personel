@@ -243,6 +243,7 @@ const EntryLogs = () => {
               <LocalizedDateInput
                 value={day}
                 onChange={(e) => setDay(e.target.value)}
+                allowEmpty={false}
                 className="px-3 py-2 bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-lg text-slate-900 dark:text-slate-100 text-sm"
               />
               <button
