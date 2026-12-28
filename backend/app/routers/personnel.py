@@ -21,6 +21,8 @@ from app.utils import (
     parse_end_dt,
     latest_expiry_by_type,
     is_manually_blocked,
+    is_unreadable_date,
+    normalize_date_text,
 )
 
 router = APIRouter(prefix="/personnel", tags=["personnel"])
@@ -35,10 +37,10 @@ def _excel_text(value) -> str:
 
 
 def _excel_date(value):
-    if not value:
+    if not value or (parse_end_dt(value) is None and not is_unreadable_date(value)):
         return None
     try:
-        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        parsed = datetime.fromisoformat(str(normalize_date_text(value)).replace("Z", "+00:00"))
         return parsed.replace(tzinfo=None)
     except (TypeError, ValueError):
         return _excel_text(value)
@@ -411,6 +413,8 @@ async def export_personnel_excel(current_user: dict = Depends(get_current_user))
 
         assignment_start = parse_start_dt(person.get("assignment_start"))
         assignment_end = parse_end_dt(person.get("assignment_end"))
+        if is_unreadable_date(person.get("assignment_start")) or is_unreadable_date(person.get("assignment_end")):
+            restriction_reasons.append("Görevlendirme tarihi okunamıyor")
         if assignment_start and assignment_start > now:
             restriction_reasons.append("Görevlendirme henüz başlamamış")
         if assignment_end and assignment_end < now:
@@ -430,6 +434,8 @@ async def export_personnel_excel(current_user: dict = Depends(get_current_user))
         # Giriş Yetkisi: sistemdeki kuralın Excel karşılığı (bitiş günleri gün sonuna kadar geçerli)
         conditions = [
             f'$G{r}="Evet"',
+            f'ISTEXT($E{r})',
+            f'ISTEXT($F{r})',
             f'AND(ISNUMBER($E{r}),$E{r}>TODAY())',
             f'AND(ISNUMBER($F{r}),$F{r}<TODAY())',
         ]
@@ -743,6 +749,12 @@ async def get_personnel_detail(personnel_id: str, current_user: dict = Depends(g
 
     documents = await db.personnel_documents.find({"personnel_id": personnel_id}, {"_id": 0}).to_list(100)
 
+    # Eski aktarımlardan kalan 05/03/2025 gibi tarihleri tarayıcı ay/gün sanıyor; tek biçimde gönder
+    for field in ("assignment_start", "assignment_end"):
+        personnel[field] = normalize_date_text(personnel.get(field))
+    for doc in documents:
+        doc["expiry_date"] = normalize_date_text(doc.get("expiry_date"))
+
     doc_types = await db.document_types.find({}, {"_id": 0}).to_list(100)
     doc_types_map = {dt["id"]: dt for dt in doc_types}
 
@@ -777,6 +789,8 @@ async def get_personnel_detail(personnel_id: str, current_user: dict = Depends(g
             })
 
     restriction_reasons = []
+    if is_unreadable_date(personnel.get("assignment_start")) or is_unreadable_date(personnel.get("assignment_end")):
+        restriction_reasons.append({"code": "assignment_date_invalid"})
     assignment_start = parse_start_dt(personnel.get("assignment_start"))
     assignment_not_started = bool(assignment_start and assignment_start > now)
     if assignment_not_started:
@@ -924,20 +938,18 @@ async def bulk_import_personnel(file: UploadFile = File(...), current_user: dict
         skipped_count = 0
         errors = []
 
-        def convert_date(date_str):
-            if not date_str or date_str == "nan":
-                return None
-            if "00.01.1900" in date_str or "01.01.1900" in date_str:
-                return None
-            try:
-                if "." in date_str:
-                    parts = date_str.split(".")
-                    if len(parts) == 3:
-                        day, month, year = parts
-                        return f"{year}-{month.zfill(2)}-{day.zfill(2)}"
-                return date_str
-            except Exception:
-                return None
+        def convert_date(value):
+            """(tarih, okunamayan_metin) döndürür; boş hücre (None, None)."""
+            if value is None or pd.isna(value):
+                return None, None
+            text = str(value).strip()
+            # Excel'de boş tarih hücresi 00.01.1900 / 01.01.1900 olarak gelebiliyor
+            parsed = parse_end_dt(text)
+            if "1900" in text or (parsed is None and not is_unreadable_date(text)):
+                return None, None
+            if parsed is None or not 2000 <= parsed.year <= 2100:
+                return None, text
+            return parsed.astimezone(TR_TZ).date().isoformat(), None
 
         personnel_batch = []
         document_batch = []
@@ -952,10 +964,14 @@ async def bulk_import_personnel(file: UploadFile = File(...), current_user: dict
                     skipped_count += 1
                     continue
 
-                assignment_start = str(row.get("Görev Başlangıç", "")).strip() if pd.notna(row.get("Görev Başlangıç")) else None
-                assignment_end = str(row.get("Görev Bitiş", "")).strip() if pd.notna(row.get("Görev Bitiş")) else None
-                assignment_start = convert_date(assignment_start) if assignment_start else None
-                assignment_end = convert_date(assignment_end) if assignment_end else None
+                assignment_start, bad_start = convert_date(row.get("Görev Başlangıç"))
+                assignment_end, bad_end = convert_date(row.get("Görev Bitiş"))
+                if bad_start or bad_end:
+                    # Tarihsiz kaydetmek süresiz izin demek olurdu; satır düzeltilip yeniden yüklensin
+                    col, bad = ("Görev Başlangıç", bad_start) if bad_start else ("Görev Bitiş", bad_end)
+                    errors.append(f"Satır {index + 2}: {full_name} aktarılmadı, {col} okunamadı ({bad})")
+                    skipped_count += 1
+                    continue
 
                 personnel_id = f"{new_id('personnel')}_{index}"
                 personnel_doc = {
@@ -972,7 +988,7 @@ async def bulk_import_personnel(file: UploadFile = File(...), current_user: dict
 
                 existing = await db.personnel.find_one({"full_name": full_name, "company": company})
                 if existing:
-                    errors.append(f"Row {index + 2}: {full_name} already exists")
+                    errors.append(f"Satır {index + 2}: {full_name} zaten kayıtlı")
                     skipped_count += 1
                     continue
 
@@ -981,19 +997,19 @@ async def bulk_import_personnel(file: UploadFile = File(...), current_user: dict
                 for col in df.columns:
                     if col not in required_columns and col not in ["Ad Soyad", "TC Kimlik No", "ID Number", "Telefon", "Plaka", "Fotoğraf URL", "Görev Başlangıç", "Görev Bitiş"]:
                         doc_type_id = doc_type_map_tr.get(col) or doc_type_map_en.get(col)
-                        if doc_type_id and pd.notna(row.get(col)):
-                            expiry_date_raw = str(row[col]).strip()
-                            if expiry_date_raw and expiry_date_raw != "" and expiry_date_raw.lower() != "nan":
-                                expiry_date = convert_date(expiry_date_raw)
-                                if expiry_date:
-                                    document_batch.append({
-                                        "id": f"{new_id('doc')}_{index}_{col}",
-                                        "personnel_id": personnel_id,
-                                        "document_type_id": doc_type_id,
-                                        "expiry_date": expiry_date,
-                                        "notes": "Excel'den aktarıldı",
-                                        "created_at": datetime.now(timezone.utc).isoformat()
-                                    })
+                        if doc_type_id:
+                            expiry_date, bad_expiry = convert_date(row.get(col))
+                            if bad_expiry:
+                                errors.append(f"Satır {index + 2}: {full_name}, {col} tarihi okunamadı ({bad_expiry}); evrak eklenmedi")
+                            elif expiry_date:
+                                document_batch.append({
+                                    "id": f"{new_id('doc')}_{index}_{col}",
+                                    "personnel_id": personnel_id,
+                                    "document_type_id": doc_type_id,
+                                    "expiry_date": expiry_date,
+                                    "notes": "Excel'den aktarıldı",
+                                    "created_at": datetime.now(timezone.utc).isoformat()
+                                })
 
                 imported_count += 1
 
@@ -1006,7 +1022,7 @@ async def bulk_import_personnel(file: UploadFile = File(...), current_user: dict
                     document_batch = []
 
             except Exception as e:
-                errors.append(f"Row {index + 2}: {str(e)}")
+                errors.append(f"Satır {index + 2}: {str(e)}")
                 continue
 
         # Kalan batch'leri yaz
