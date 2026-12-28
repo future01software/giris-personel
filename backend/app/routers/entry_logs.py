@@ -159,18 +159,9 @@ async def search_entry_logs(
     ]
     query = {"$or": search_clauses}
 
-    # 2) Action filtresini de DB seviyesine ekle (Eğer day yoksa)
-    # Day varsa duration hesabı için tüm actionları çekmemiz gerekebilir, 
-    # ama genellikle arama yaparken sadece IN veya sadece OUT isteniyorsa DB'de filtrelemek mantıklı.
-    # Ancak duration hesabı için OUT logu için eşleşen IN loguna ihtiyacımız var.
-    # Bu yüzden sadece 'action' filtresini day yoksa DB'de yapalım.
-    if action_req and not day:
-        query = {"$and": [
-            query,
-            {"$or": [{"action": action_req}, {"decision": action_req}]}
-        ]}
+    # Action filtresi aşağıda, yanıtta uygulanır: OUT süresi için eşleşen IN kaydı da gerekir.
 
-    # 3) Day varsa: lookback ile çek (önceki gün başlayan uzun mesailer için)
+    # 2) Day varsa: lookback ile çek (önceki gün başlayan uzun mesailer için)
     start_ts = None
     end_ts = None
     if day:
@@ -188,7 +179,8 @@ async def search_entry_logs(
         query = {"$and": [query, day_query]}
 
     # Veriyi çek
-    cursor = db["entry_logs"].find(query).sort([("created_at_ts", 1)])
+    # En yeni kayıtlardan başlanır; yoksa çok kayıtlı aramada sınır yenileri dışarıda bırakıyordu
+    cursor = db["entry_logs"].find(query).sort([("created_at_ts", -1), ("timestamp_ts", -1)])
     raw = [_clean(x) async for x in cursor.limit(limit * 5)]
 
     # Normalize fields
@@ -205,7 +197,8 @@ async def search_entry_logs(
             x["created_by_name"] = x["checked_by_name"]
 
     # Duration_sec hesapla (kişi bazlı IN->OUT)
-    # Not: Sıralama asc (1) yaptık ki baştan sona eşleşsinler
+    # Eskiden yeniye sıralanır ki baştan sona eşleşsinler
+    raw.sort(key=lambda z: z["_ts"])
     open_in: Dict[str, float] = {}
     duration_by_id: Dict[str, int] = {}
 
@@ -508,8 +501,10 @@ async def day_totals(
             if in_ts is not None:
                 add_overlap(pid, in_ts, ts)
 
+    # Hâlâ içeride olanlar: bugün için şu ana kadar say, gece yarısına kadar değil
+    now_ts = datetime.now(timezone.utc).timestamp()
     for pid, in_ts in open_in.items():
-        add_overlap(pid, in_ts, end_ts)
+        add_overlap(pid, in_ts, min(end_ts, now_ts))
 
     items = []
     for pid, sec in totals.items():
@@ -546,13 +541,11 @@ async def monthly_report_excel(
     start_ts = start_dt.timestamp()
     end_ts = end_dt.timestamp()
 
-    # 2. Query
-    q = {
-        "$or": [
-            {"created_at_ts": {"$gte": start_ts, "$lt": end_ts}},
-            {"timestamp_ts": {"$gte": start_ts, "$lt": end_ts}},
-        ]
-    }
+    # 2. Query — ay sınırını aşan vardiyaların diğer ucunu bulmak için iki yana pay bırakılır
+    # (otomatik çıkış en fazla 72 saat)
+    margin = 72 * 3600
+    window = {"$gte": start_ts - margin, "$lt": end_ts + margin}
+    q = {"$or": [{"created_at_ts": window}, {"timestamp_ts": window}]}
     raw = [_clean(x) async for x in db["entry_logs"].find(q)]
 
     # 3. Process + Duration Calculation
@@ -581,32 +574,32 @@ async def monthly_report_excel(
         if not pid:
             continue
         
-        # Meta info snapshot
-        if pid not in meta:
-            meta[pid] = {
-                "full_name": log.get("person_full_name") or log.get("personnel_name") or "",
-                "company": log.get("person_company") or "",
-                # TC removed
-                "gate": log.get("gate") or log.get("security_unit") or "MAIN_GATE"
-            }
-
         ts = log.get("_ts", 0)
-        dt_local = datetime.fromtimestamp(ts, TR_TZ)
-        day_str = dt_local.strftime("%Y-%m-%d")
-
-        # Track unique days
-        if pid not in worked_days:
-            worked_days[pid] = set()
-        worked_days[pid].add(day_str)
-
-        # Duration calc
         act = log.get("action")
+
+        # Kişi, gün ve kapı bilgisi yalnızca bu ayın kayıtlarından
+        if start_ts <= ts < end_ts:
+            gate = log.get("gate") or log.get("security_unit")
+            if pid not in meta:
+                meta[pid] = {
+                    "full_name": log.get("person_full_name") or log.get("personnel_name") or "",
+                    "company": log.get("person_company") or "",
+                    "gate": gate or "MAIN_GATE",
+                }
+            elif act == "IN" and gate:
+                meta[pid]["gate"] = gate  # sütun "Giriş Yeri (Son)"
+
+            worked_days.setdefault(pid, set()).add(
+                datetime.fromtimestamp(ts, TR_TZ).strftime("%Y-%m-%d")
+            )
+
+        # Duration calc: sürenin yalnızca bu aya düşen kısmı sayılır
         if act == "IN":
             open_in[pid] = ts
         elif act == "OUT":
             in_ts = open_in.pop(pid, None)
             if in_ts:
-                diff = ts - in_ts
+                diff = min(ts, end_ts) - max(in_ts, start_ts)
                 if diff > 0:
                     add_sec(pid, diff)
 
