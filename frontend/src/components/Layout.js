@@ -217,7 +217,10 @@ const Layout = ({ children }) => {
       ======================== */}
       <main className="flex-1 flex flex-col bg-[#f6f8fb] dark:bg-slate-950 overflow-hidden relative transition-colors duration-300">
         {/* Subtle background flair inside panel */}
-        <div className="absolute top-0 right-0 w-64 h-64 bg-blue-50/20 dark:bg-white/5 rounded-full blur-3xl -mr-32 -mt-32 pointer-events-none" />
+        {/* Clipped on its own, so focusing a field cannot scroll <main> sideways. */}
+        <div className="absolute inset-0 overflow-hidden pointer-events-none">
+          <div className="absolute top-0 right-0 w-64 h-64 bg-blue-50/20 dark:bg-white/5 rounded-full blur-3xl -mr-32 -mt-32 pointer-events-none" />
+        </div>
 
         {/* Header inside Panel */}
         <header className="hidden md:flex items-center justify-end h-[72px] px-7 flex-shrink-0 relative z-20 bg-[#0a3b67] border-b border-[#062d50] text-white">

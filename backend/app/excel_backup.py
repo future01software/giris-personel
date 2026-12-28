@@ -107,10 +107,17 @@ def doc_status(value: DateValue, today: date, warning_days: int, mandatory: bool
     return "Geçerli"
 
 
+def _unreadable(value: DateValue) -> bool:
+    """Boş değil ama tarih de değil (metin olarak kalmış)."""
+    return bool(value) and not isinstance(value, date)
+
+
 def block_reasons(p: Person, doc_types: List[DocType], today: date) -> str:
     parts = []
     if p.blocked:
         parts.append("Yönetici engeli")
+    if _unreadable(p.start) or _unreadable(p.end):
+        parts.append("Görevlendirme tarihi okunamıyor")
     if isinstance(p.start, date) and p.start > today:
         parts.append("Görevlendirme başlamadı")
     if isinstance(p.end, date) and p.end < today:
@@ -240,6 +247,7 @@ def build_backup_workbook(
             # Engel nedeni — MID(…,3,…) baştaki "; " ayracını atar
             pieces = [
                 f'IF({A(C_BLOCK)}="Evet","; Yönetici engeli","")',
+                f'IF(OR(ISTEXT({A(C_START)}),ISTEXT({A(C_END)})),"; Görevlendirme tarihi okunamıyor","")',
                 f'IF(AND(ISNUMBER({A(C_START)}),{A(C_START)}>TODAY()),"; Görevlendirme başlamadı","")',
                 f'IF(AND(ISNUMBER({A(C_END)}),{A(C_END)}<TODAY()),"; Görevlendirme bitti","")',
             ]
@@ -557,9 +565,9 @@ def _panel(wb, ws, F, persons, doc_types, doc_cols, today, export_time, pcol, co
 # ---------------------------------------------------------------------------
 def security_view(p: Person, doc_types: List[DocType]):
     """(kalıcı engel, izin başlangıcı, izin son günü). Tam sürümdeki kuralla aynı sonucu verir:
-    yönetici engeli veya eksik/okunamayan zorunlu evrak = kalıcı engel (sistem kapalıyken değişemez);
+    yönetici engeli, okunamayan görev tarihi veya eksik/okunamayan zorunlu evrak = kalıcı engel (sistem kapalıyken değişemez);
     izin son günü = görevlendirme bitişi ile zorunlu evrakların en erken son geçerlilik tarihi."""
-    perm = bool(p.blocked)
+    perm = bool(p.blocked) or _unreadable(p.start) or _unreadable(p.end)
     limits = [p.end] if isinstance(p.end, date) else []
     for dt in doc_types:
         if not dt.mandatory:

@@ -71,6 +71,40 @@ def parse_dt_safe(value) -> Optional[datetime]:
 # Türkiye'de yaz/kış saati uygulaması yok (2016'dan beri sabit UTC+3)
 TR_TZ = timezone(timedelta(hours=3))
 _DATE_ONLY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+# Gün önce yazılan tarihler: 20/11/2025, 20.11.2025, 20-11-2025, 20/11/25 (sonunda 00:00 olabilir).
+# Tireli iki haneli yıl (25-11-20) hangi sırayla yazıldığı belli olmadığı için kabul edilmez.
+_DAY_FIRST_RE = re.compile(
+    r"^(\d{1,2})(?:[./](\d{1,2})[./](\d{4}|\d{2})|-(\d{1,2})-(\d{4}))(?:[ T]+0?0:00(?::00)?)?$"
+)
+_EMPTY_DATE_TEXTS = {"", "-", "nan", "nat", "none", "null"}
+
+
+def _parse_day_first(text: str) -> Optional[date]:
+    m = _DAY_FIRST_RE.match(text)
+    if not m:
+        return None
+    day, month, year = int(m[1]), int(m[2] or m[4]), int(m[3] or m[5])
+    if year < 100:
+        year += 2000
+    try:
+        return date(year, month, day)
+    except ValueError:
+        return None
+
+
+def is_unreadable_date(value) -> bool:
+    """Boş değil ama tarih olarak okunamıyor (ör. '31/02/2025', 'süresiz')."""
+    if str(value if value is not None else "").strip().lower() in _EMPTY_DATE_TEXTS:
+        return False
+    return parse_end_dt(value) is None
+
+
+def normalize_date_text(value):
+    """Gün önce yazılmış tarihi YYYY-MM-DD'ye çevirir; diğer değerlere dokunmaz."""
+    if not isinstance(value, str):
+        return value
+    day = _parse_day_first(value.strip())
+    return day.isoformat() if day else value
 
 
 def _as_calendar_day(value) -> Optional[date]:
@@ -88,6 +122,9 @@ def _as_calendar_day(value) -> Optional[date]:
                 return date.fromisoformat(s)
             except ValueError:
                 return None
+        day = _parse_day_first(s)
+        if day is not None:
+            return day
         try:
             dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
         except ValueError:
@@ -148,7 +185,7 @@ async def compute_can_enter_map(personnel_list: list) -> dict:
     """
     Kişi girebilir mi?
     - yönetici engeli varsa => giremez
-    - görevlendirme başlamamış / bitmişse => giremez
+    - görevlendirme başlamamış / bitmişse ya da tarihi okunamıyorsa => giremez
     - her zorunlu evrak türü için EN GÜNCEL kaydın süresi dolmuşsa ya da hiç kayıt yoksa => giremez
     - aksi halde => girebilir
     """
@@ -186,6 +223,11 @@ async def compute_can_enter_map(personnel_list: list) -> dict:
             continue
 
         if is_manually_blocked(p):
+            result[pid] = False
+            continue
+
+        # Okunamayan tarih "sınırsız izin" sayılmasın
+        if is_unreadable_date(p.get("assignment_start")) or is_unreadable_date(p.get("assignment_end")):
             result[pid] = False
             continue
 

@@ -305,7 +305,18 @@ const Personnel = () => {
 
       if (response.data.errors?.length > 0) {
         console.error('Import errors:', response.data.errors);
-        toast.warning(t('importWarning', { count: response.data.errors.length }));
+        const shown = response.data.errors.slice(0, 8);
+        const hidden = response.data.errors.length - shown.length;
+        toast.warning(t('importWarning', { count: response.data.errors.length }), {
+          description: (
+            <div className="max-h-60 overflow-y-auto">
+              {shown.map((message) => <div key={message}>{message}</div>)}
+              {hidden > 0 && <div>{t('importMoreErrors', { count: hidden })}</div>}
+            </div>
+          ),
+          duration: 30000,
+          closeButton: true,
+        });
       }
       fetchData();
     } catch (error) {
