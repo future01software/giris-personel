@@ -341,6 +341,7 @@ const SecurityCheck = () => {
     const labels = {
       assignment_not_started: t('assignmentNotStarted'),
       assignment_expired: t('assignmentExpiredReason'),
+      assignment_date_invalid: t('assignmentDateInvalid'),
       admin_blocked: t('adminBlockedReason'),
       mandatory_document_missing: t('mandatoryDocumentMissing'),
       document_expired: t('expiredDocumentReason'),
