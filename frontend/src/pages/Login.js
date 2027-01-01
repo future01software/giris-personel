@@ -23,7 +23,7 @@ const API = `${process.env.REACT_APP_BACKEND_URL || 'http://' + window.location.
 
 const Login = () => {
   const { t, i18n } = useTranslation();
-  const { login, previewLogin } = useAuth();
+  const { login } = useAuth();
   const { theme, toggleTheme } = useTheme();
 
   const [username, setUsername] = useState('');
@@ -86,12 +86,6 @@ const Login = () => {
       setLoading(false);
     }
   };
-
-  const handlePreviewLogin = (role) => {
-    previewLogin(role);
-  };
-
-  const isLocalPreview = ['localhost', '127.0.0.1'].includes(window.location.hostname);
 
   const iconButton = 'flex h-10 items-center justify-center rounded-lg border border-[#d9e4ee] bg-white text-[#35516d] hover:bg-[#f2f7fb] dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10';
   const fieldClass = 'h-12 rounded-lg border-[#c9d7e4] bg-white px-4 text-base text-[#10233b] dark:border-white/15 dark:bg-white/5 dark:text-white';
@@ -187,32 +181,6 @@ const Login = () => {
             </button>
           ) : (
             <p className="mt-5 text-sm text-[#50677f] dark:text-slate-300">{t('loginHelp')}</p>
-          )}
-
-          {isLocalPreview && (
-            <div className="mt-5 border-t border-slate-200 pt-5 dark:border-white/10">
-              <p className="mb-3 text-center text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                Yalnızca Yerel Önizleme
-              </p>
-              <div className="grid grid-cols-2 gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => handlePreviewLogin('admin')}
-                  className="h-11 rounded-xl border-slate-200 text-xs font-bold dark:border-white/10"
-                >
-                  Admin Panelini Gör
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => handlePreviewLogin('security')}
-                  className="h-11 rounded-xl border-slate-200 text-xs font-bold dark:border-white/10"
-                >
-                  Güvenlik Panelini Gör
-                </Button>
-              </div>
-            </div>
           )}
         </div>
 
