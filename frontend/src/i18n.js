@@ -40,9 +40,11 @@ const resources = {
                   alerts: 'uyarı',
                   selected: 'seçili',
                   entryControlSystem: 'Giriş Kontrol Sistemi',
-                  authorizedAccess: 'Yetkili erişim',
-                  liveSystem: 'Aktif sistem',
-                  entryControlCenter: 'Giriş Kontrol Merkezi',
+                  loginHeadline: 'Saha giriş kontrolü',
+                  loginTagline: 'Personelin evrakları ve giriş izni tek ekranda.',
+                  loginHelp: 'Şifrenizi unuttuysanız sistem yöneticinize başvurun.',
+                  showPassword: 'Şifreyi göster',
+                  hidePassword: 'Şifreyi gizle',
                   lastEntryDate: 'Son giriş',
                   lastExitDate: 'Son çıkış',
                   todayInsideDuration: 'Bugünkü toplam süre',
@@ -184,29 +186,12 @@ const resources = {
                   OFFDOCK2_KOMURLER: 'Offdock2 Sahası (Kömürler)',
 
                   // ========== LANDING & LOGIN ==========
-                  heroTitle1: 'Girişleri Denetleyin,',
-                  heroTitle2: 'Sahanızı Güvenceye Alın',
-                  heroSubtitle: 'Dijital giriş kayıtları, anlık takip ve akıllı raporlama ile saha güvenliğinizi profesyonel bir platformda yönetin.',
                   startNow: 'Hemen Başla',
-                  safeInfra: 'Güvenli Altyapı',
                   freeUsage: '%100 Ücretsiz',
-                  nonStopTrack: 'Kesintisiz Takip',
-                  highSecurity: 'Veri Gizliliği',
-                  highSecurityDesc: 'Bilgileriniz güvenle saklanır.',
-                  realTimeTrack: 'Gerçek Zamanlı Takip',
-                  realTimeTrackDesc: 'Anlık panel üzerinden izleyin.',
-                  smartReporting: 'Akıllı Raporlama',
-                  smartReportingDesc: 'Özel raporlar oluşturun.',
-                  googleLogin: 'Google ile Devam Et',
-                  appleLogin: 'Apple ile Devam Et',
-                  or: 'veya',
                   forgotPasswordBtn: 'Şifremi Unuttum',
-                  noAccount: 'Hesabınız yok mu?',
-                  register: 'Kayıt Ol',
                   resetPassword: 'Şifre Sıfırlama',
                   resetPasswordDesc: 'E-posta adresinizi girerek şifre sıfırlama bağlantısı isteyin.',
                   send: 'Gönder',
-                  industrialSystem: 'Dijital Erişim ve Güvenlik Kontrol Sistemi',
 
 
                   // ✅ Login
@@ -614,8 +599,6 @@ const resources = {
                   manualEntryControls: 'Manuel Giriş Kontrolleri',
 
                   // ========== YAKINDA ==========
-                  comingSoonTitle: 'Yakında',
-                  comingSoonDesc: 'Bu özellik henüz aktif değil. Yakında kullanılabilir olacak.',
             },
       },
 
@@ -649,9 +632,11 @@ const resources = {
                   alerts: 'alerts',
                   selected: 'selected',
                   entryControlSystem: 'Entry Control System',
-                  authorizedAccess: 'Authorized access',
-                  liveSystem: 'Live system',
-                  entryControlCenter: 'Entry Control Center',
+                  loginHeadline: 'Site entry control',
+                  loginTagline: 'Personnel documents and entry permission on one screen.',
+                  loginHelp: 'Forgot your password? Contact your system administrator.',
+                  showPassword: 'Show password',
+                  hidePassword: 'Hide password',
                   lastEntryDate: 'Last entry',
                   lastExitDate: 'Last exit',
                   todayInsideDuration: 'Today total time',
@@ -793,29 +778,12 @@ const resources = {
                   OFFDOCK2_KOMURLER: 'Offdock2 Area (Kömürler)',
 
                   // ========== LANDING & LOGIN ==========
-                  heroTitle1: 'Control Access,',
-                  heroTitle2: 'Secure Your Site',
-                  heroSubtitle: 'Transform your site security with digital entry logs, real-time tracking, and smart automated reporting in one professional platform.',
                   startNow: 'Start Now',
-                  safeInfra: 'Secure Infrastructure',
                   freeUsage: '100% Free',
-                  nonStopTrack: 'Uninterrupted Tracking',
-                  highSecurity: 'Data Privacy',
-                  highSecurityDesc: 'Your information is stored safely.',
-                  realTimeTrack: 'Real-Time Tracking',
-                  realTimeTrackDesc: 'Monitor instantly via the panel.',
-                  smartReporting: 'Smart Reporting',
-                  smartReportingDesc: 'Create custom reports.',
-                  googleLogin: 'Continue with Google',
-                  appleLogin: 'Continue with Apple',
-                  or: 'or',
                   forgotPasswordBtn: 'Forgot Password?',
-                  noAccount: "Don't have an account?",
-                  register: 'Register',
                   resetPassword: 'Reset Password',
                   resetPasswordDesc: 'Request a password reset link by entering your email address.',
                   send: 'Send',
-                  industrialSystem: 'Digital Access & Security Control System',
 
                   // ✅ Login
                   welcomeBack: 'Welcome Back',
@@ -1222,8 +1190,6 @@ const resources = {
                   manualEntryControls: 'Manual Entry Controls',
 
                   // ========== COMING SOON ==========
-                  comingSoonTitle: 'Coming Soon',
-                  comingSoonDesc: 'This feature is not yet available. It will be enabled soon.',
             },
       },
 };
