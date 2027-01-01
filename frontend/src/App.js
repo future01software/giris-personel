@@ -13,7 +13,6 @@ import { AlertProvider } from './contexts/AlertContext';
 import { WebSocketProvider } from './contexts/WebSocketContext';
 
 // Lazy Load Pages
-const Landing = lazy(() => import('./pages/Landing'));
 const Login = lazy(() => import('./pages/Login'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Personnel = lazy(() => import('./pages/Personnel'));
@@ -70,6 +69,26 @@ const RoleBasedRedirect = () => {
   return <Navigate to="/dashboard" replace />;
 };
 
+// Giriş sayfası: oturumu açık olan doğrudan kendi ekranına geçer
+const LoginRoute = () => {
+  const { user, token, loading } = useAuth();
+
+  if (['admin', 'supervisor', 'security'].includes(user?.role)) {
+    return <Navigate to="/app" replace />;
+  }
+
+  // Kayıtlı oturum doğrulanırken giriş kutusu bir an görünüp kaybolmasın
+  if (token && loading) {
+    return <LoadingFallback />;
+  }
+
+  return (
+    <PageTransition>
+      <Login />
+    </PageTransition>
+  );
+};
+
 // Wrapper for Layout to use Outlet
 const LayoutWrapper = () => (
   <Layout>
@@ -83,23 +102,8 @@ const AnimatedRoutes = () => {
   return (
     <AnimatePresence mode="wait">
       <Routes location={location} key={location.pathname}>
-        <Route
-          path="/"
-          element={
-            <PageTransition>
-              <Landing />
-            </PageTransition>
-          }
-        />
-
-        <Route
-          path="/login"
-          element={
-            <PageTransition>
-              <Login />
-            </PageTransition>
-          }
-        />
+        <Route path="/" element={<LoginRoute />} />
+        <Route path="/login" element={<LoginRoute />} />
 
         {EMAIL_ENABLED && (
         <Route

@@ -4,13 +4,11 @@ import axios from 'axios';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
-import { motion } from 'framer-motion';
-import { Sun, Moon, Eye, EyeOff, XCircle, CheckCircle, Lock, Mail, Clock, ShieldCheck } from 'lucide-react';
+import { Sun, Moon, Eye, EyeOff, XCircle, CheckCircle, Languages } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { toast } from 'sonner';
-import { useNavigate } from 'react-router-dom';
 import {
   Dialog,
   DialogContent,
@@ -25,8 +23,7 @@ const API = `${process.env.REACT_APP_BACKEND_URL || 'http://' + window.location.
 
 const Login = () => {
   const { t, i18n } = useTranslation();
-  const { login, previewLogin } = useAuth();
-  const navigate = useNavigate();
+  const { login } = useAuth();
   const { theme, toggleTheme } = useTheme();
 
   const [username, setUsername] = useState('');
@@ -44,7 +41,7 @@ const Login = () => {
   }, [i18n]);
 
   const toggleLanguage = () => {
-    const newLang = i18n.language === 'tr' ? 'en' : 'tr';
+    const newLang = i18n.language?.startsWith('tr') ? 'en' : 'tr';
     i18n.changeLanguage(newLang);
     localStorage.setItem(LANG_KEY, newLang);
   };
@@ -80,6 +77,7 @@ const Login = () => {
     try {
       await login(username, password);
       toastSuccess(t('loginSuccess'), t('redirecting'));
+      // Sayfa baştan yüklenir: çıkıştan sonraki girişte sayfa içi yönlendirme geçiş animasyonunda takılıyor
       window.location.assign('/app');
     } catch (err) {
       setError(t('invalidCredentials'));
@@ -89,159 +87,105 @@ const Login = () => {
     }
   };
 
-  const handlePreviewLogin = (role) => {
-    if (previewLogin(role)) {
-      navigate(role === 'security' ? '/security-check' : '/dashboard');
-    }
-  };
-
-  const isLocalPreview = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+  const iconButton = 'flex h-10 items-center justify-center rounded-lg border border-[#d9e4ee] bg-white text-[#35516d] hover:bg-[#f2f7fb] dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10';
+  const fieldClass = 'h-12 rounded-lg border-[#c9d7e4] bg-white px-4 text-base text-[#10233b] dark:border-white/15 dark:bg-white/5 dark:text-white';
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#f8fafc] dark:bg-slate-950 p-4 font-['Segoe_UI',_Arial,_sans-serif] transition-colors duration-300">
+    <div className="min-h-screen bg-[#f4f8fc] text-[#10233b] dark:bg-[#07111d] dark:text-white lg:grid lg:grid-cols-2">
+      {/* Fotoğraf yalnızca geniş ekranda; telefonda doğrudan giriş kutusu görünür */}
+      <aside className="relative hidden overflow-hidden bg-[#0b2a42] lg:block">
+        <img src="/assets/landing/port.png" alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#071b2b]/95 via-[#071b2b]/35 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 p-10 text-white xl:p-14">
+          <h1 className="max-w-lg text-4xl font-bold leading-tight tracking-tight xl:text-5xl">{t('loginHeadline')}</h1>
+          <p className="mt-4 max-w-md text-lg leading-7 text-slate-200">{t('loginTagline')}</p>
+        </div>
+      </aside>
 
-      <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
-        <img
-          src="/assets/landing/containers.png"
-          alt=""
-          className="absolute inset-0 h-full w-full object-cover grayscale opacity-35 dark:opacity-15"
-        />
-        <div className="absolute inset-0 bg-white/65 dark:bg-slate-950/80 backdrop-blur-[1px]" />
-      </div>
-
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95 }}
-        animate={{ opacity: 1, scale: 1 }}
-        className="relative z-10 w-full max-w-[440px] bg-white dark:bg-[#0a0f12] rounded-[28px] shadow-2xl border border-slate-200/80 dark:border-white/5 p-8 md:p-10"
-      >
-        <div className="absolute top-6 right-6 flex gap-1.5">
-          <button onClick={toggleTheme} className="w-8 h-8 flex items-center justify-center rounded-full bg-slate-50 dark:bg-white/5 text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all border border-slate-100 dark:border-white/5">
-            {theme === 'dark' ? <Sun className="w-3.5 h-3.5 text-slate-400" /> : <Moon className="w-3.5 h-3.5" />}
+      <main className="flex min-h-screen flex-col px-5 py-5 sm:px-10">
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={toggleLanguage} aria-label={t('language')} className={`${iconButton} gap-1.5 px-3 text-sm font-semibold`}>
+            <Languages className="h-4 w-4" />
+            {i18n.language?.startsWith('tr') ? 'TR' : 'EN'}
           </button>
-          <button onClick={toggleLanguage} className="h-8 px-2.5 flex items-center justify-center rounded-full bg-slate-50 dark:bg-white/5 text-slate-400 hover:text-slate-900 dark:hover:text-white font-bold text-[10px] transition-all border border-slate-100 dark:border-white/5 uppercase">
-            {i18n.language}
+          <button type="button" onClick={toggleTheme} aria-label={theme === 'dark' ? t('lightTheme') : t('darkTheme')} className={`${iconButton} w-10`}>
+            {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>
         </div>
 
-        <div className="text-center mb-8 pt-3">
-          <div className="flex flex-col items-center gap-3 mb-4">
-            <div className="flex h-14 w-14 items-center justify-center rounded-xl border border-[#0b3b68]/15 bg-[#eef5fb] text-[#0a3b67] dark:border-sky-300/15 dark:bg-slate-900 dark:text-sky-300">
-              <ShieldCheck className="h-8 w-8" strokeWidth={1.9} />
-            </div>
-            <span className="text-[34px] font-bold leading-none tracking-normal text-[#17324d] dark:text-white">
-              Clear<span className="text-[#0a4f83] dark:text-sky-300">2</span><span className="text-[#526b82] dark:text-slate-300">Work</span>
+        <div className="mx-auto flex w-full max-w-[400px] flex-1 flex-col justify-center py-8">
+          <div className="mb-8 flex items-center gap-3">
+            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-[#cbddeb] bg-[#edf6fc]">
+              <img src="/logo.png" alt="" className="h-10 w-10 object-contain" />
+            </span>
+            <span>
+              <span className="block text-2xl font-bold leading-tight tracking-tight">Clear2Work</span>
+              <span className="block text-sm text-[#50677f] dark:text-slate-300">{t('entryControlSystem')}</span>
             </span>
           </div>
 
-          <div className="inline-block px-3 py-1.5 rounded bg-[#f6f8fa] dark:bg-[#152235] text-[#42576a] dark:text-[#b7c7d6] text-[9px] font-bold tracking-[0.08em] border border-[#d8e0e7] dark:border-[#304257] mb-4" lang="en" style={{ textTransform: 'uppercase' }}>
-            {t('industrialSystem')}
-          </div>
-
-          <h2 className="text-[26px] font-black text-slate-900 dark:text-white tracking-tight">{t('login')}</h2>
-        </div>
-
-        <div className="space-y-2.5 mb-6">
-          <Button variant="outline" onClick={() => toast(t('comingSoonTitle'), { description: t('comingSoonDesc'), icon: <Clock className="w-5 h-5 text-slate-400" /> })} className="w-full h-11 rounded-xl border-slate-200 dark:border-white/10 flex items-center justify-center gap-3 font-bold text-slate-400 dark:text-slate-500 text-sm hover:bg-slate-50 dark:hover:bg-white/5 transition-all cursor-not-allowed opacity-60">
-            <img src="https://www.google.com/favicon.ico" className="w-4 h-4 grayscale opacity-40" alt="" />
-            {t('googleLogin')}
-          </Button>
-          <Button variant="outline" onClick={() => toast(t('comingSoonTitle'), { description: t('comingSoonDesc'), icon: <Clock className="w-5 h-5 text-slate-400" /> })} className="w-full h-11 rounded-xl border-slate-200 dark:border-white/10 flex items-center justify-center gap-3 font-bold text-slate-400 dark:text-slate-500 text-sm hover:bg-slate-50 dark:hover:bg-white/5 transition-all cursor-not-allowed opacity-60">
-            <svg viewBox="0 0 384 512" className="w-4 h-4 fill-slate-400 dark:fill-slate-500 opacity-40"><path d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-31.4-52.1-105.5-52.1-105.5zM224 88c21.2-25.2 31.3-60.3 27-92-26 1-57 16.5-74.9 38.3A80 80 0 0 0 152 124c28 2 54-15 72-36z" /></svg>
-            {t('appleLogin')}
-          </Button>
-        </div>
-
-        <div className="relative mb-6 flex items-center">
-          <div className="flex-1 border-t border-slate-100 dark:border-white/5" />
-          <span className="px-3 text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest leading-none">{t('or')}</span>
-          <div className="flex-1 border-t border-slate-100 dark:border-white/5" />
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-1.5">
-            <Label className="flex items-center gap-2 text-[10px] font-bold text-slate-500 dark:text-slate-400 ml-1 uppercase">
-              <Mail className="w-3 h-3" /> {t('username')}
-            </Label>
-            <Input
-              value={username}
-              onChange={(e) => setUsername(e.target.value.trim())}
-              placeholder={t('usernamePlaceholder')}
-              autoCapitalize="none"
-              autoCorrect="off"
-              autoComplete="username"
-              spellCheck="false"
-              className="h-12 rounded-xl bg-[#eef2f6] dark:bg-[#1e293b] border-slate-200 dark:border-white/10 focus:ring-2 focus:ring-sky-400/30 transition-all text-sm px-4"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label className="flex items-center gap-2 text-[10px] font-bold text-slate-500 dark:text-slate-400 ml-1 uppercase">
-              <Lock className="w-3 h-3" /> {t('password')}
-            </Label>
-            <div className="relative">
+          <form onSubmit={handleSubmit} className="space-y-5">
+            <div className="space-y-2">
+              <Label htmlFor="login-username" className="text-sm font-semibold">{t('username')}</Label>
               <Input
-                type={showPassword ? "text" : "password"}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder={t('passwordPlaceholder')}
+                id="login-username"
+                value={username}
+                onChange={(e) => setUsername(e.target.value.trim())}
+                placeholder={t('usernamePlaceholder')}
                 autoCapitalize="none"
                 autoCorrect="off"
-                autoComplete="current-password"
+                autoComplete="username"
                 spellCheck="false"
-                className="h-12 rounded-xl bg-[#eef2f6] dark:bg-[#1e293b] border-slate-200 dark:border-white/10 focus:ring-2 focus:ring-sky-400/30 transition-all text-sm px-4 pr-10"
+                aria-invalid={Boolean(error)}
+                className={fieldClass}
               />
-              <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors">
-                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
             </div>
-          </div>
 
-          <Button type="submit" disabled={loading} className="w-full h-12 rounded-xl bg-[#0b4f87] hover:bg-[#083d69] dark:bg-sky-700 dark:hover:bg-sky-600 text-white text-lg font-black shadow-lg shadow-sky-950/10 active:scale-[0.98] transition-all mt-2">
-            {loading ? t('loginLoading') : t('login')}
-          </Button>
-        </form>
-
-        {isLocalPreview && (
-          <div className="mt-5 border-t border-slate-200 pt-5 dark:border-white/10">
-            <p className="mb-3 text-center text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              Yalnızca Yerel Önizleme
-            </p>
-            <div className="grid grid-cols-2 gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => handlePreviewLogin('admin')}
-                className="h-11 rounded-xl border-slate-200 text-xs font-bold dark:border-white/10"
-              >
-                Admin Panelini Gör
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => handlePreviewLogin('security')}
-                className="h-11 rounded-xl border-slate-200 text-xs font-bold dark:border-white/10"
-              >
-                Güvenlik Panelini Gör
-              </Button>
+            <div className="space-y-2">
+              <Label htmlFor="login-password" className="text-sm font-semibold">{t('password')}</Label>
+              <div className="relative">
+                <Input
+                  id="login-password"
+                  type={showPassword ? 'text' : 'password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={t('passwordPlaceholder')}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  autoComplete="current-password"
+                  spellCheck="false"
+                  aria-invalid={Boolean(error)}
+                  className={`${fieldClass} pr-12`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? t('hidePassword') : t('showPassword')}
+                  className="absolute inset-y-0 right-0 flex w-12 items-center justify-center text-[#50677f] hover:text-[#10233b] dark:text-slate-300 dark:hover:text-white"
+                >
+                  {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                </button>
+              </div>
             </div>
-          </div>
-        )}
 
-        <div className="mt-6 text-center space-y-3">
-          {EMAIL_ENABLED && (
-          <button onClick={() => setForgotPasswordOpen(true)} className="text-xs font-bold text-slate-400 dark:text-slate-500 hover:text-slate-950 dark:hover:text-white transition-colors">
-            {t('forgotPasswordBtn')}
-          </button>
+            {error && <p role="alert" className="text-sm font-medium text-red-700 dark:text-red-300">{error}</p>}
+
+            <Button type="submit" disabled={loading} className="h-12 w-full rounded-lg bg-[#0b4b79] text-base font-semibold text-white hover:bg-[#083c63] dark:bg-sky-700 dark:hover:bg-sky-600">
+              {loading ? t('loginLoading') : t('login')}
+            </Button>
+          </form>
+
+          {EMAIL_ENABLED ? (
+            <button type="button" onClick={() => setForgotPasswordOpen(true)} className="mt-5 text-sm font-medium text-[#0b5f93] hover:underline dark:text-sky-300">
+              {t('forgotPasswordBtn')}
+            </button>
+          ) : (
+            <p className="mt-5 text-sm text-[#50677f] dark:text-slate-300">{t('loginHelp')}</p>
           )}
-          <p className="text-xs font-medium text-slate-400">
-            {t('noAccount')} <button onClick={() => toast(t('comingSoonTitle'), { description: t('comingSoonDesc'), icon: <Clock className="w-5 h-5 text-slate-400" /> })} className="text-slate-400 dark:text-slate-500 font-black hover:underline ml-1 cursor-not-allowed">{t('register')}</button>
-          </p>
         </div>
 
-        <div className="mt-8 text-center text-[10px] font-medium text-slate-300 dark:text-slate-600">
-          © 2026 Clear2Work. {t('allRightsReserved')}
-        </div>
-      </motion.div>
+        <p className="text-center text-xs text-[#50677f] dark:text-slate-400">© {new Date().getFullYear()} Clear2Work</p>
+      </main>
 
       {EMAIL_ENABLED && (
       <Dialog open={forgotPasswordOpen} onOpenChange={setForgotPasswordOpen}>
