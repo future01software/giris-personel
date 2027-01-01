@@ -55,6 +55,9 @@ origins = [
   "http://127.0.0.1:3001",
   "https://clear2work-484405.web.app",
   "https://clear2work-484405.firebaseapp.com",
+  "https://clear2work.net",
+  "https://www.clear2work.net",
+  # Eski alan adı 10 Ocak 2027'de bitiyor; kapandıktan sonra bu üç satır silinmeli
   "https://clear2workport.net",
   "https://www.clear2workport.net",
   "https://easy.clear2workport.net",
